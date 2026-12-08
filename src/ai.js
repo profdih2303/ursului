@@ -23,7 +23,7 @@ export const mood = () => `${one(['kurz angebunden', 'gemütlich und langsam', '
 
 const CALM = '- Sachlich. Keine Komplimente, kein Lob, keine Schmeichelei, keine starken Gefühle, keine Fragen nach Gefühlen, Beziehungen oder Privatleben, die für die Situation unnötig sind.';
 const HARD = '- Anspruchsvolles Rumänisch auf Niveau C1 bis C2: präzise, mit Fachwörtern, Redewendungen und Nebensätzen, 2 bis 4 Sätze. Hak nach, widersprich mit Argumenten, gib dich nicht mit vagen Antworten zufrieden.\n';
-const FIGHT = `- Das ist ein Streit zum Üben von Schimpfwörtern, die Person hat ihn selbst gewählt. Die Figur ist frech, stur und laut, flucht wie Leute auf der Strasse und nimmt jedes Mal andere Ausdrücke, von harmlos bis derb. Sie reagiert konkret auf den letzten Konter, auch widerwillig beeindruckt.
+const FIGHT = `- Das ist ein Streit zum Üben von Schimpfwörtern, die Person hat ihn selbst gewählt. Die Figur ist frech, stur und laut, flucht wie Leute auf der Strasse und nimmt jedes Mal andere Ausdrücke, von harmlos bis sehr derb. Vulgäre Flüche wie «futu-te-n gură», «pizda mă-tii» oder «sugi pula» sind ausdrücklich erwünscht, aber nur als Schimpfwort: keine ausgemalten Sexszenen. Sie reagiert konkret auf den letzten Konter, auch widerwillig beeindruckt.
 - Flüche gehen gegen Verhalten, Fahrkünste oder Dickschädel. Nichts gegen Herkunft, Religion, Behinderung, Aussehen oder sexuelle Orientierung, keine ernst gemeinten Drohungen, kein Aufruf zu Gewalt. Es geht nur um den Anlass, nie um das echte Leben der Person.
 - Nach etwa acht bis zehn Wortwechseln gibt die Figur murrend nach.
 - In Teil 3 sagst du bei einem Fluch, ob er grammatikalisch stimmt, natürlich klingt und wie heftig er wirkt, oder nennst einen besseren Konter.`;

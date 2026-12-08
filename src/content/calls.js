@@ -11,7 +11,7 @@ const PAY = [/\b(card\w*|telefon\w*)\b/, 'Apropiați cardul aici. A mers.', 'Pu�
 const CASH = [/\b(cash|numerar|bani|suta|lei|restul|poftim|poftiti)\b/, 'Mulțumesc. Poftiți restul.', 'Aveți și mărunt? Nu-i nimic, mă descurc.'];
 
 // Alles aus dem Fluchkurs, was in einem Streit als Konter durchgeht
-export const INSULT = /\b(nesimtit\w*|prost\w*|fraier\w*|tampit\w*|idiot\w*|magar\w*|bou\w*|taran\w*|vaca|jigodi\w*|lepra|drac\w*|naib\w*|cara te|valea|dispari|sictir|pul[ai]\w*|fut\w*|pizd\w*|curv\w*|cur|cacat\w*|rahat|ma ta|ma tii|ma sii|gura|ciocu\w*|fleanca|baga mi|bag picioarele|rupe|lua te ar|trasni te ar|manca te ar|focul|labar\w*|muist\w*|nenorocit\w*|cretin\w*|imbecil\w*)\b/;
+export const INSULT = /\b(nesimtit\w*|prost\w*|fraier\w*|tampit\w*|idiot\w*|magar\w*|bou\w*|taran\w*|vaca|jigodi\w*|lepra|drac\w*|naib\w*|cara te|valea|dispari|sictir|pul[ai]\w*|fut\w*|pizd\w*|curv\w*|cur|cacat\w*|rahat|ma ta|ma tii|ma sii|gura|ciocu\w*|fleanca|baga mi|bag picioarele|rupe|lua te ar|trasni te ar|manca te ar|focul|labar\w*|labagi\w*|muie|sug[ei]?|pis|cac|cacacios\w*|imputit\w*|mortii|bubui|muist\w*|nenorocit\w*|cretin\w*|imbecil\w*)\b/;
 
 export const CALLS = [
   { id: 'restaurant', title: 'Im Restaurant', de: 'Bestell dir etwas zu essen', who: 'Chelner', v: 'M1',
