@@ -93,5 +93,7 @@ function App() {
   </>;
 }
 
+// Safari zoomt sonst trotz Viewport-Angabe
+['gesturestart', 'gesturechange', 'dblclick'].forEach((e) => document.addEventListener(e, (x) => x.preventDefault(), { passive: false }));
 createRoot(document.getElementById('root')).render(<App />);
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});

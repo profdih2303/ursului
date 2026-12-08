@@ -74,11 +74,11 @@ function startWorker() {
       if (data.need) { try { const buf = await file(data.kit, data.need); worker?.postMessage({ got: data.n, buf }, [buf]); } catch (e) { worker?.postMessage({ got: data.n, error: String(e) }); } return; }
       const o = open[data.id]; delete open[data.id]; if (data.error) o?.[1](new Error(data.error)); else o?.[0](data.out);
     };
-    worker.onerror = (e) => { e.preventDefault?.(); stopWorker(); };
+    worker.onerror = (e) => { e.preventDefault?.(); stopWorker(e.message); };
     const wasm = await file('ort', 'ort.wasm'); await call('init', { wasm }, [wasm]);
   })().catch((e) => { stopWorker(); throw e; }));
 }
-export async function stopWorker() { worker?.terminate(); worker = null; for (const k of Object.keys(ready)) delete ready[k]; for (const k of Object.keys(open)) { open[k][1](new Error('gestoppt')); delete open[k]; } }
+export async function stopWorker(why) { worker?.terminate(); worker = null; for (const k of Object.keys(ready)) delete ready[k]; for (const k of Object.keys(open)) { open[k][1](new Error(why || 'gestoppt')); delete open[k]; } }
 export async function wake(kit) {
   if (lite()) { const other = kit === 'voice' ? 'ear' : 'voice'; if (ready[other]) { await ready[other].catch(() => {}); delete ready[other]; await call('free', { what: other }); } }
   await startWorker();
@@ -86,5 +86,12 @@ export async function wake(kit) {
   return ready[kit];
 }
 export const canSpeak = () => status('voice').ready; export const canListen = () => status('ear').ready;
-export async function synth(text, v = 'M1', speed = 1) { await wake('voice'); return call('say', { text, v, speed }); }
-export async function listen(pcm) { await wake('ear'); return call('listen', { pcm }, [pcm.buffer]); }
+// Merkt sich den letzten Fehler, damit man ihn im Depot beim Testen sieht
+let last = ''; const note = (e) => { if (e?.message !== 'gestoppt') last = String(e?.message || e).slice(0, 300); throw e; };
+const work = (job, args, move) => { mark(true); return call(job, args, move).finally(() => mark(false)); };
+export const synth = (text, v = 'M1', speed = 1) => wake('voice').then(() => work('say', { text, v, speed })).catch(note);
+export const listen = (pcm) => wake('ear').then(() => work('listen', { pcm }, [pcm.buffer])).catch(note);
+export async function test(kit) { // Kurzer Selbsttest, gibt Sekunden und Speichergrenze zurück
+  last = ''; const t = performance.now();
+  try { if (kit === 'voice') await synth('Bună, eu sunt Mihai.'); else await listen(new Float32Array(16000)); return { ok: true, sec: ((performance.now() - t) / 1000).toFixed(1), mb: await call('info') }; } catch (e) { return { ok: false, why: last || String(e?.message || e) }; }
+}

@@ -2,6 +2,16 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { makeEar, makeVoice } from './core.js';
 
+// onnxruntime verlangt immer 4 GB geteilten Speicher als Obergrenze. Safari auf dem iPhone reserviert das sofort und lehnt ab.
+// Wir brauchen viel weniger: erst 1 GB versuchen, dann schrittweise kleiner.
+const Memory = WebAssembly.Memory; let cap = 0;
+WebAssembly.Memory = function (d) {
+  if (!d?.shared || d.maximum < 16384) return new Memory(d);
+  let err; for (const maximum of [16384, 12288, 10240, 8192, 6144]) { try { const m = new Memory({ ...d, maximum }); cap = maximum / 16; return m; } catch (e) { err = e; } }
+  throw err;
+};
+WebAssembly.Memory.prototype = Memory.prototype;
+
 ort.env.wasm.numThreads = 1; ort.env.logLevel = 'error';
 let voice; let ear;
 const wait = {}; let id = 0;
@@ -10,7 +20,8 @@ const jobs = {
   async init({ wasm }) { ort.env.wasm.wasmBinary = wasm; },
   async voice() { voice ||= await makeVoice(ort, load('voice')); return voice.rate; },
   async ear() { ear ||= await makeEar(ort, load('ear')); return true; },
-  async say({ text, v, speed }) { const x = await voice.say(text, v, { steps: 5, speed }); return { x, rate: voice.rate }; },
+  async info() { return cap; },
+  async say({ text, v, speed }) { const x = await voice.say(text, /^F/.test(v) ? 'F5' : 'M1', { steps: 5, speed }); return { x, rate: voice.rate }; },
   async listen({ pcm }) { return ear.listen(pcm, { ctx: 10 }); },
   async free({ what }) { if (what === 'voice') { await voice?.free(); voice = null; } else { await ear?.free(); ear = null; } },
 };

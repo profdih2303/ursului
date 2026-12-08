@@ -255,3 +255,9 @@ img,svg{-webkit-user-drag:none}
 @keyframes turn{to{transform:rotate(360deg)}}@keyframes bounce{to{transform:scale(1.35) rotate(20deg)}}@keyframes nod{from{transform:rotate(-10deg)}to{transform:rotate(14deg)}}@keyframes blink{50%{fill:#f9cb6b}}
 @keyframes drift{from{transform:translateX(-50px)}to{transform:translateX(90px)}}@keyframes dim{to{opacity:.3}}@keyframes float{from{transform:translateY(3px)}to{transform:translateY(-6px)}}@keyframes sweep{from{transform:rotate(-10deg)}to{transform:rotate(12deg)}}@keyframes shake{0%,70%,100%{transform:none}76%,88%{transform:rotate(-5deg)}82%,94%{transform:rotate(5deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.confetti{display:none}}
+/* Nichts bewegt sich seitwärts, ausser die Auswahlleisten */
+html,body,#root{overflow-x:hidden;overflow-x:clip;max-width:100%}
+html{overscroll-behavior:none;touch-action:pan-y}
+body{touch-action:pan-y;overscroll-behavior:none}
+.sheet,.word,.pop,.chat-log{overflow-x:hidden;touch-action:pan-y}
+.scroll{touch-action:pan-x pan-y;overscroll-behavior-x:contain}

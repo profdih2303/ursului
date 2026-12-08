@@ -5,6 +5,8 @@ import { chunks, speakable } from './speech/core.js';
 
 let ctx;
 const ac = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
+// iOS lässt resume() manchmal für immer hängen, wenn der Ton unterbrochen wurde
+const resume = () => Promise.race([ac().resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1200))]);
 const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* nur Safari */ } };
 
 // Die eingebaute Stimme des Geräts spricht nur, wenn man sie in den Einstellungen als Ersatz erlaubt.
@@ -51,23 +53,23 @@ function stretch(b, rate) {
 }
 const start = (b, rate, my) => new Promise((ok) => {
   if (my !== token) { ok(); return; }
-  const s = ac().createBufferSource(); s.buffer = rate < 0.97 ? stretch(b, rate) : b; s.connect(ac().destination); s.onended = ok; s.start(); current = s;
+  const s = ac().createBufferSource(); s.buffer = rate < 0.97 ? stretch(b, rate) : b; s.connect(ac().destination); s.onended = ok; setTimeout(ok, s.buffer.duration * 1000 + 2500); s.start(); current = s;
 });
 export async function playBuffer(b, rate = 1, id = 'buffer') {
-  stop(); const my = token; set({ id, phase: 'on' }); session('playback'); await ac().resume();
+  stop(); const my = token; set({ id, phase: 'on' }); session('playback'); await resume();
   await start(b, rate, my); if (my === token) set({ id: null, phase: '' });
 }
 const toBuffer = ({ x, rate }) => { const b = ac().createBuffer(1, x.length, rate); let peak = 0.1; for (const v of x) peak = Math.max(peak, Math.abs(v)); const g = 0.85 / peak; const d = b.getChannelData(0); for (let i = 0; i < x.length; i++) d[i] = x[i] * g; return b; };
 const fixed = async (t, v) => decode(await V.line(t, v));
 
 // Gibt true zurück, wenn bis zum Ende gesprochen wurde
-export async function say(text, { rate = 1, dialect = false, voice, id = text } = {}) {
+export async function say(text, { rate = 1, dialect = false, voice, live = false, id = text } = {}) {
   stop(); const my = token; set({ id, phase: 'wait' }); session('playback');
   const on = () => { if (my === token && state.phase !== 'on') set({ id, phase: 'on' }); };
   let ok = false;
   try {
-    await ac().resume();
-    if (hasClip(text) && !voice) { const c = await clips.get(text); const b = await decode(c.buf); on(); await start(b, rate, my); ok = true; } else if (!dialect && V.hasLine(text)) { const b = await fixed(text, voice); on(); await start(b, rate, my); ok = true; } else if (!dialect) {
+    await resume();
+    if (!live && hasClip(text) && !voice) { const c = await clips.get(text); const b = await decode(c.buf); on(); await start(b, rate, my); ok = true; } else if (!live && !dialect && V.hasLine(text)) { const b = await fixed(text, voice); on(); await start(b, rate, my); ok = true; } else if (!dialect) {
       const list = chunks(speakable(text)); const v = voice || (text.length % 2 ? 'M1' : 'F5');
       if (list.every(V.hasLine)) { for (const c of list) { if (my !== token) break; const b = await fixed(c); on(); await start(b, rate, my); } ok = true; } else if (V.canSpeak()) {
         const make = (c) => { const p = V.synth(c, v).then(toBuffer); p.catch(() => {}); return p; };
