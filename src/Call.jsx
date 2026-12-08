@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Btn, Icon } from './ui.jsx';
 import { SCENARIOS } from './content.js';
-import { fits, CALLS, FIGHTS, HARD_ROLES, MORE_ROLES } from './content/calls.js';
+import { script } from './talk.js';
+import { FIGHT_TALK, TALK, TALK_DU } from './content/talk.js';
+import { CALLS, FIGHTS, HARD_ROLES, MORE_ROLES } from './content/calls.js';
 import * as E from './engine.js';
 import { getKey, update, useStore } from './store.js';
 import { canPlay, pcm16, record, say, sfx, stop } from './audio.js';
-import { canListen, canSpeak, listen, prepare, wake } from './voice.js';
+import { canListen, canSpeak, hasLine, listen, prepare, wake } from './voice.js';
 import { errorText, mood, roleplay } from './ai.js';
 import { WordText, closeWord } from './Word.jsx';
 import { Kit, useVoice } from './Kit.jsx';
@@ -49,21 +51,6 @@ export function Calls({ onClose }) {
 }
 
 /* ---------- Wer am anderen Ende spricht ---------- */
-// Offline: fester Ablauf, zufällige Sätze. Passt die Antwort nicht, lenkt die Figur zurück.
-export function script(c) {
-  let i = 0; let ask = any(c.steps[0].ask); let miss = 0;
-  return {
-    first: () => [any(c.open), ask], help: () => c.steps[i].help,
-    reply: (text) => {
-      const s = c.steps[i]; const t = E.plain(text).replace(/-/g, ' '); const hit = s.on.find((o) => fits(o[0], t, c.fight));
-      const back = hit ? any(hit.slice(1)) : s.any && t ? any(s.any) : null;
-      if (!back) { miss++; return { lines: [any(c.back), ask], miss }; }
-      miss = 0; i++;
-      if (i >= c.steps.length) return { lines: [back, any(c.end)], end: true };
-      ask = any(c.steps[i].ask); return { lines: [back, ask] };
-    },
-  };
-}
 const split = (t) => { const [ro, ...de] = t.split(/\n\s*---\s*(?:\n|$)/); return { who: 'bot', ro: ro.trim(), de: de.join(' ').trim() }; };
 function live(sc) {
   let msgs = []; const how = mood();
@@ -79,24 +66,24 @@ const SAY = { ring: 'Es klingelt', talk: 'Spricht', idle: 'Du bist dran', rec: '
 function Room({ sc, st, onClose }) {
   const [brain] = useState(() => (sc.ai ? live(sc) : script(sc)));
   const [log, setLog] = useState([]); const [phase, setPhase] = useState('ring'); const [text, setText] = useState(''); const [help, setHelp] = useState(null);
-  const [err, setErr] = useState(''); const [typing, setTyping] = useState(!canListen()); const [hide, setHide] = useState(false); const [sec, setSec] = useState(0); const [xp, setXp] = useState(0);
-  const on = useRef(true); const rec = useRef(null); const type = useRef(typing); const turns = useRef(0); const began = useRef(Date.now()); const bottom = useRef(null);
+  const [err, setErr] = useState(''); const [typing, setTyping] = useState(!canListen()); const [hide, setHide] = useState(false); const [sec, setSec] = useState(0); const [xp, setXp] = useState(0); const [lost, setLost] = useState(false);
+  const hum = useRef(null); const on = useRef(true); const rec = useRef(null); const type = useRef(typing); const turns = useRef(0); const began = useRef(Date.now()); const bottom = useRef(null);
   type.current = typing;
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [log, phase, help]);
   useEffect(() => { if (phase === 'end') return undefined; const t = setInterval(() => setSec(Math.floor((Date.now() - began.current) / 1000)), 1000); return () => clearInterval(t); }, [phase === 'end']); // eslint-disable-line
 
-  const speak = async (lines, shown) => {
+  const speak = async (lines, shown, rate = 1) => {
     setPhase('talk');
     for (const ro of lines) {
       if (!on.current) return false;
       if (!shown) setLog((l) => [...l, { who: 'bot', ro }]);
-      if (canPlay(ro)) await say(ro, { voice: sc.v }); else await new Promise((r) => setTimeout(r, 400));
+      if (canPlay(ro)) await say(ro, { voice: sc.v, rate }); else await new Promise((r) => setTimeout(r, 400));
     }
     return on.current;
   };
   const turn = () => { setPhase('idle'); if (!type.current) hear(); };
   useEffect(() => {
-    on.current = true; sfx('ring'); if (!sc.ai) prepare(`call-${sc.id}`);
+    on.current = true; sfx('ring'); if (!sc.ai) { prepare(`call-${sc.id}`); prepare('talk'); }
     if (canListen()) wake('ear').catch(() => {});
     const t = setTimeout(async () => { if (await speak(brain.first())) turn(); }, 1300);
     return () => { on.current = false; clearTimeout(t); rec.current?.stop(); stop(); closeWord(); const n = turns.current; if (n) update((s) => E.act(s, 'out', Math.min(20, (Date.now() - began.current) / 6e4))); };
@@ -117,17 +104,21 @@ function Room({ sc, st, onClose }) {
       if (closing || !r) return; closing = true; const c = await r.stop(); rec.current = null; if (!on.current) return;
       if (drop || !spoke) { setPhase('idle'); return; }
       setPhase('think');
-      try { const { text: said } = await listen(await pcm16(c.buf)); if (!on.current) return; if (said.trim()) send(said.trim()); else { setPhase('idle'); setErr('Nicht verstanden. Sag es nochmal.'); } } catch { if (on.current) { setPhase('idle'); setTyping(true); setErr('Die Spracherkennung läuft gerade nicht. Du kannst tippen.'); } }
+      const hums = sc.ai ? null : (sc.fight ? FIGHT_TALK : sc.id === 'pizza' ? TALK_DU : TALK).hum; // kurzes «Aha», während das Handy noch rechnet
+      const h = hums && Math.random() < 0.5 && any(hums); hum.current = h && hasLine(h) ? say(h, { voice: sc.v }) : null;
+      try { const { text: said } = await listen(await pcm16(c.buf)); if (!on.current) return; await hum.current; if (!on.current) return; if (said.trim()) send(said.trim(), true); else { setPhase('idle'); setErr('Nicht verstanden. Sag es nochmal.'); } } catch { if (on.current) { setPhase('idle'); setTyping(true); setErr('Die Spracherkennung läuft gerade nicht. Du kannst tippen.'); } }
     };
     try { rec.current = { stop: () => {} }; r = await record({ onLevel: level }); rec.current = { stop: () => r.stop(), finish: () => { spoke = true; finish(); }, drop: () => finish(true) }; if (!on.current) { r.stop(); return; } if (type.current) { finish(true); return; } setPhase('rec'); } catch { rec.current = null; if (on.current) { setPhase('idle'); setTyping(true); setErr('Kein Mikrofon-Zugriff. Du kannst tippen.'); } }
   }
-  async function send(said) {
+  async function send(said, heard) {
     setText(''); setErr(''); setHelp(null); setPhase('think'); let before; setLog((l) => { before = l; return [...l, { who: 'me', ro: said }]; });
     try {
-      const out = await brain.reply(said, (b) => on.current && setLog([...before, { who: 'me', ro: said }, b])); if (!on.current) return;
-      turns.current++; if (!out.miss) { setXp((x) => x + 3); update((s) => { E.addXp(s, 3); E.newBadges(s); }); }
+      const out = await brain.reply(said, sc.ai ? (b) => on.current && setLog([...before, { who: 'me', ro: said }, b]) : heard); if (!on.current) return;
+      if (out.meant) setLog((l) => [...l.slice(0, -1), { ...l.at(-1), meant: out.meant }]);
+      turns.current++; if (!out.miss && !out.side && !out.lost) { setXp((x) => x + 3); update((s) => { E.addXp(s, 3); E.newBadges(s); }); }
       if (sc.ai) setLog([...before, { who: 'me', ro: said }, { who: 'bot', ro: out.lines[0], de: out.de }]);
-      if (!await speak(out.lines, sc.ai)) return;
+      if (!await speak(out.lines, sc.ai, out.slow ? 0.8 : 1)) return;
+      if (out.lost) { setLost(true); setPhase('end'); return; }
       if (out.end) { setPhase('end'); sfx('win'); setXp((x) => x + 10); update((s) => { s.calls[sc.id] = (s.calls[sc.id] || 0) + 1; E.bump(s, 'calls', 1); E.addXp(s, 10); E.newBadges(s); }); return; }
       if (out.miss > 1) setHelp(brain.help());
       turn(); if (out.miss > 1) setHelp(brain.help());
@@ -145,13 +136,14 @@ function Room({ sc, st, onClose }) {
         {log.map((m, i) => <div key={i} className={`msg ${m.who}`}>
           <p lang="ro">{hide && m.who === 'bot' && phase !== 'end' ? <button type="button" onClick={() => setHide(false)}>Text zeigen</button> : <WordText text={m.ro} />}</p>
           {m.who === 'bot' && canPlay(m.ro) && phase !== 'talk' && phase !== 'rec' && <button type="button" className="icon-btn" aria-label="Nochmal anhören" onClick={() => say(m.ro, { voice: sc.v })}><Icon n="play" /></button>}
+          {m.meant && <p className="coach"><Icon n="ear" /><span>Verstanden als <b lang="ro">{m.meant}</b></span></p>}
           {m.de && <p className="coach"><Icon n="bulb" /><span>{m.de}</span></p>}
         </div>)}
         {help?.length > 0 && <div className="tip"><Icon n="bulb" /><span>Zum Beispiel:{help.map(([ro, de]) => <span key={ro} className="ex"><b lang="ro">{ro}</b><small>{de}</small></span>)}</span></div>}
         {err && <p className="error" role="alert">{err}</p>}
         <div ref={bottom} />
       </main>
-      {phase === 'end' ? <div className="call-end"><p className="second">Gespräch geschafft, +{xp} XP</p><Btn className="wide" onClick={onClose}>Fertig</Btn></div> : <>
+      {phase === 'end' ? <div className="call-end"><p className="second">{lost ? `${sc.who} hat aufgelegt, du warst zu frech` : `Gespräch geschafft, +${xp} XP`}</p><Btn className="wide" onClick={onClose}>Fertig</Btn></div> : <>
         {typing && <form className="chat-in" onSubmit={(e) => { e.preventDefault(); if (text.trim() && phase === 'idle') send(text.trim()); }}>
           <input className="input" lang="ro" value={text} onChange={(e) => setText(e.target.value)} placeholder="Scrie pe română" aria-label="Antwort" autoCapitalize="none" autoCorrect="off" spellCheck="false" />
           <button type="submit" className="play" aria-label="Senden" disabled={phase !== 'idle' || !text.trim()}><Icon n="send" /></button>

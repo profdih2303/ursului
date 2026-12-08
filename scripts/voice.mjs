@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { EVENTS, FIGHT_TALK, talkLines } from '../src/content/talk.js';
 import { LESSONS, clean, plain, spoken } from '../src/engine.js';
 import { ACCENT, SCENARIOS, TEXTS } from '../src/content.js';
 import { VOCAB } from '../src/content/words.js';
@@ -36,6 +37,7 @@ TEXTS.forEach((t, i) => chunks(speakable(t.body)).forEach((c) => add(`text-${t.i
 const common = JSON.parse(fs.readFileSync('scripts/voice-words.json', 'utf8')); // eingefroren, die Reihenfolge bestimmt die Stimme
 common.forEach((w, i) => { if (![...'MF'].some((x) => jobs.has(`${w}|${x}1`) || jobs.has(`${w}|${x}5`))) add(`lex-${Math.floor(i / 300)}`, w, one()); });
 late();
+CALLS.forEach((c) => { talkLines(c).forEach((t) => add('talk', t, c.v)); [...(EVENTS[c.id] || []), ...(c.fight ? FIGHT_TALK.steps : [])].forEach((s) => s.help.forEach((h) => add('talk', h[0], c.v === 'M1' ? 'F5' : 'M1'))); });
 console.log('Clips', jobs.size, 'Pakete', new Set(jobs.values()).size);
 if (process.argv[3] === 'list') process.exit(0);
 
