@@ -1,0 +1,61 @@
+// Weitere Lesetexte, Gespräche und Aussprache. g = Antipp-Wörterbuch.
+export const MORE_TEXTS = [
+  { id: 't5', title: 'Anunț de închiriere', de: 'Wohnungsinserat', kind: 'Linie 2',
+    body: 'Închiriez apartament cu două camere în Podu Roș, etajul trei din opt, complet mobilat și utilat. Blocul este izolat termic, iar apartamentul are centrală proprie. Chiria este de trei sute cincizeci de euro pe lună, plus utilitățile. Se cere garanție pentru o lună. Prefer o familie liniștită sau studenți serioși, fără animale. Nu răspund la mesaje, doar la telefon, după ora șaptesprezece.',
+    g: { 'închiriez': 'ich vermiete · heisst auch: ich miete', utilat: 'mit Geräten ausgestattet', izolat: 'isoliert', proprie: 'eigene · weiblich', 'utilitățile': 'die Nebenkosten', cere: 'verlangt · «se cere» = wird verlangt', 'garanție': 'hier: Kaution', 'liniștită': 'ruhig · weiblich', 'fără': 'ohne', doar: 'nur' } },
+  { id: 't6', title: 'Primul meu tren spre casă', de: 'Ich-Erzählung', kind: 'Linie 2',
+    body: 'Aveam nouăsprezece ani când am mers prima oară singur cu trenul de la București la Iași. Drumul a durat aproape șapte ore. În compartiment era o doamnă în vârstă, care mi-a oferit plăcinte încă dinainte de Ploiești. M-a întrebat de unde sunt, ce fac părinții mei și de ce nu sunt însurat. Când am coborât, mi-a pus în mână o pungă cu mere și mi-a zis să salut Copoul din partea ei.',
+    g: { singur: 'allein', durat: 'gedauert', aproape: 'fast', compartiment: 'Abteil', 'vârstă': 'Alter · «în vârstă» = betagt', oferit: 'angeboten', dinainte: 'davor · «încă dinainte de» = schon vor', 'însurat': 'verheiratet · bei Männern', 'coborât': 'ausgestiegen', partea: 'die Seite · «din partea ei» = von ihr' } },
+  { id: 't7', title: 'Cod galben de viscol', de: 'Wettermeldung', kind: 'Linie 3',
+    body: 'Meteorologii au emis o avertizare de cod galben de ninsori și viscol pentru județele din Moldova. Avertizarea este valabilă de mâine dimineață până vineri seara. Vântul va depăși șaizeci de kilometri pe oră, iar vizibilitatea va fi redusă. Drumarii spun că sunt pregătiți, însă șoferilor li se recomandă să nu plece la drum fără anvelope de iarnă. Mai multe școli din mediul rural ar putea rămâne închise.',
+    g: { emis: 'herausgegeben · a emite', avertizare: 'Warnung', viscol: 'Schneesturm', 'județele': 'die Kreise · rumänische Bezirke', 'valabilă': 'gültig', 'depăși': 'überschreiten', 'redusă': 'eingeschränkt', drumarii: 'der Strassendienst', 'însă': 'jedoch', 'recomandă': 'empfiehlt · «li se recomandă» = ihnen wird empfohlen', rural: 'ländlich' } },
+  { id: 't8', title: 'Cearta de la bloc', de: 'Streit im Wohnblock', kind: 'Linie 3',
+    body: 'De când s-a mutat familia Popa la etajul doi, nimeni nu mai are liniște. Copiii aleargă până la miezul nopții, iar domnul Popa repară ceva în fiecare duminică. Doamna Ilie de la unu a urcat de trei ori să le spună, dar degeaba. Dacă ar fi vorbit frumos de la început, poate s-ar fi înțeles. Așa, au ajuns să nu se mai salute pe scară. Administratorul zice că o să le treacă până la Paște.',
+    g: { mutat: 'umgezogen', 'liniște': 'Ruhe', 'aleargă': 'rennen · a alerga', miezul: 'die Mitte · «miezul nopții» = Mitternacht', degeaba: 'vergeblich', 'înțeles': 'verstanden, geeinigt · s-ar fi înțeles = sie hätten sich geeinigt', salute: 'grüssen · nach să', 'scară': 'Treppe, Treppenhaus', 'treacă': 'vergeht · nach să' } },
+  { id: 't9', title: 'De ce pleacă tinerii', de: 'Kommentar', kind: 'Linie 3',
+    body: 'Milioane de români trăiesc în străinătate. Unii au plecat pentru bani, alții pentru că nu mai aveau răbdare. Cei rămași acasă îi invidiază uneori, deși nu știu cât de greu e să o iei de la capăt într-o limbă străină. Totuși, din ce în ce mai mulți se întorc, deschid mici afaceri și aduc cu ei o altă mentalitate. Întrebarea nu este dacă e bine să pleci, ci ce găsești atunci când vrei să revii.',
+    g: { 'trăiesc': 'leben', 'răbdare': 'Geduld', 'rămași': 'Gebliebene · cei rămași = die Gebliebenen', 'invidiază': 'beneiden', 'capăt': 'Ende, Anfang · «a o lua de la capăt» = neu anfangen', 'totuși': 'trotzdem', afaceri: 'Geschäfte, Firmen', ci: 'sondern', revii: 'du zurückkommst · a reveni' } },
+  { id: 't10', title: 'Cererea', de: 'Förmlicher Antrag', kind: 'Linie 4',
+    body: 'Subsemnatul Andrei Munteanu, domiciliat în municipiul Iași, strada Sărăriei, vă rog să binevoiți a-mi aproba eliberarea unui duplicat al certificatului de naștere. Menționez că originalul a fost pierdut în urma unei mutări. Anexez prezentei copia actului de identitate și dovada achitării taxei. Vă mulțumesc anticipat pentru sprijin și aștept răspunsul dumneavoastră în termenul legal.',
+    g: { subsemnatul: 'der Unterzeichnende', domiciliat: 'wohnhaft', 'binevoiți': 'die Güte haben · sehr förmlich', eliberarea: 'die Ausstellung', duplicat: 'Zweitausfertigung', 'menționez': 'ich erwähne', urma: 'Spur · «în urma» = infolge', anexez: 'ich lege bei', prezentei: 'diesem Schreiben', 'achitării': 'der Bezahlung', sprijin: 'Unterstützung' } },
+  { id: 't11', title: 'La nunta verișoarei', de: 'Fest mit allem Drum und Dran', kind: 'Linie 4',
+    body: 'Nunta a început la biserică și s-a terminat pe la șase dimineața, cu ciorbă de potroace. Pe la miezul nopții, niște băieți au furat mireasa și au cerut răscumpărare trei sticle de whisky. Nașul s-a târguit cu ei o jumătate de oră, spre hazul tuturor. Unchiul Costică a ținut un discurs care nu se mai sfârșea, iar bunica a jucat hora până i s-a rupt tocul. Așa nuntă, zic eu, mai rar.',
+    g: { potroace: 'Innereien · die saure Suppe gegen den Kater', furat: 'gestohlen, hier: entführt', 'răscumpărare': 'Lösegeld', 'nașul': 'der Trauzeuge, Pate', 'târguit': 'gefeilscht', hazul: 'das Vergnügen · «spre hazul tuturor» = zur Freude aller', discurs: 'Rede', 'sfârșea': 'endete', jucat: 'getanzt · a juca hora', tocul: 'der Absatz' } },
+  { id: 't12', title: 'Ursul păcălit de iarnă', de: 'Kleines Märchen', kind: 'Linie 4',
+    body: 'A fost odată ca niciodată un urs tare lacom, care nu voia să doarmă iarna. Se temea că vulpea îi va mânca mierea. Stătu de veghe o noapte, stătu două, iar în a treia îl prinse somnul cu capul pe butoi. Vulpea veni tiptil, privi mierea, privi ursul și zise încet: ce să fac eu cu atâta miere, dacă n-am cu cine o împărți? Și plecă. Primăvara, ursul se trezi și o chemă la masă.',
+    g: { lacom: 'gierig', temea: 'fürchtete sich', vulpea: 'der Fuchs · im Rumänischen weiblich', 'stătu': 'blieb · Märchenzeit von a sta', veghe: 'Wache', prinse: 'packte · Märchenzeit von a prinde', butoi: 'Fass', tiptil: 'auf leisen Sohlen', zise: 'sagte', 'împărți': 'teilen', 'chemă': 'rief · Märchenzeit von a chema' } },
+];
+
+export const MORE_SCENARIOS = [
+  { id: 'interviu', title: 'Vorstellungsgespräch', role: 'un șef de firmă din Iași, prietenos, dar exigent, care face un interviu de angajare', open: 'Bună ziua, luați loc. Povestiți-mi puțin despre dumneavoastră.' },
+  { id: 'chirie', title: 'Streit mit dem Vermieter', role: 'un proprietar de apartament care evită să repare căldura', open: 'Da, alo? Iar dumneavoastră? Ce s-a mai stricat?' },
+  { id: 'banca', title: 'Auf der Bank', role: 'o funcționară de bancă, politicoasă și foarte formală', open: 'Bună ziua, cu ce vă pot ajuta?' },
+  { id: 'service', title: 'In der Autowerkstatt', role: 'un mecanic auto din Păcurari, direct, cu termeni tehnici', open: 'Ia ziceți, ce face mașina?' },
+  { id: 'urgenta', title: 'Notruf 112', role: 'un operator 112, calm și foarte precis', open: '112, ce urgență aveți?' },
+  { id: 'cearta', title: 'Ein Streit unter Freunden', role: 'un prieten bun, supărat că ai uitat de ziua lui', open: 'Aha, deci totuși mai știi numărul meu.' },
+  { id: 'politica', title: 'Diskussion über Politik', role: 'un unchi cu păreri foarte ferme, care te contrazice, dar respectuos', open: 'Zi și tu, cum e pe acolo? Că la noi s-au scumpit toate.' },
+  { id: 'nunta', title: 'Am Hochzeitstisch', role: 'o mătușă curioasă la o nuntă, care vrea să știe când te căsătorești', open: 'Vai, ce elegant ești! Și tu când ne chemi la nuntă?' },
+  { id: 'mos', title: 'Der alte Nachbar vom Dorf', role: 'un bătrân dintr-un sat de lângă Iași, care vorbește cu multe cuvinte moldovenești și folosește «mata»', open: 'Da’ mata a cui ești, măi copile?' },
+  { id: 'strain', title: 'Prüfung: ein Fremder aus Iași', role: 'un ieșean necunoscut pe o bancă în Copou; vorbește repede și natural, schimbă des subiectul și folosește expresii; pe la a zecea replică spune sincer dacă interlocutorul sună ca un localnic și de ce', open: 'Frumoasă zi, nu? Parcă nici nu-i decembrie.' },
+];
+
+export const MORE_ACCENT = [
+  { id: 'a4', title: 'Schnell und verschliffen', level: 'Basis',
+    info: 'Kurze Wörter kleben zusammen. Sprich jede Zeile in einem Atemzug, ohne Pausen zwischen den Wörtern.',
+    items: [
+      ['Nu știu ce să-ți zic.', 'Ich weiss nicht, was ich dir sagen soll.', 'Să-ți ist eine Silbe. Alles in einem Zug.'],
+      ['Ce-ai zis că-i acolo?', 'Was, hast du gesagt, ist dort?', 'Ce-ai und că-i gleiten ohne Absatz.'],
+      ['Mi-e dor de-acasă.', 'Ich habe Heimweh.', 'Mi-e ist eine Silbe: mje. De-acasă gleitet zusammen.'],
+      ['Unde mergem mâine?', 'Wohin gehen wir morgen?', 'Bei Fragewörtern liegt die Stimme vorne hoch und fällt am Ende.'],
+      ['Mergem mâine?', 'Gehen wir morgen?', 'Ohne Fragewort steigt die Stimme auf der betonten Silbe am Schluss.'],
+    ] },
+  { id: 'a5', title: 'Betonung, die alles ändert', level: 'Mittel',
+    info: 'Gleiche Schreibweise oder fast gleicher Klang, andere Bedeutung. Hier hört man sofort, wer sicher ist.',
+    items: [
+      ['Copiii mei sunt veseli.', 'Meine Kinder sind fröhlich.', 'Copiii auf PI betont, veseli auf VE.'],
+      ['Pune veselă pe masă.', 'Stell Geschirr auf den Tisch.', 'Geschirr ist ve-SE-lă, fröhlich ist VE-se-lă.'],
+      ['El cântă, ea cânta.', 'Er singt, sie sang.', 'Cântă vorne betont, cânta hinten.'],
+      ['Acele ace sunt ascuțite.', 'Jene Nadeln sind spitz.', 'Acele (jene) auf CE, ace auf A.'],
+      ['Râul rece curge repede.', 'Der kalte Fluss fliesst schnell.', 'Râul mit echtem â, jedes r kurz gerollt.'],
+    ] },
+];
