@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Btn, Icon } from './ui.jsx';
 import { SCENARIOS } from './content.js';
 import { script } from './talk.js';
-import { FIGHT_TALK, TALK, TALK_DU } from './content/talk.js';
-import { CALLS, FIGHTS, HARD_ROLES, MORE_ROLES } from './content/calls.js';
+import { talkOf } from './content/talk.js';
+import { GROUPS } from './content/more-calls.js';
+import { FIGHTS, HARD_ROLES, MORE_ROLES } from './content/calls.js';
 import * as E from './engine.js';
 import { getKey, update, useStore } from './store.js';
-import { canPlay, pcm16, record, say, sfx, stop } from './audio.js';
+import { callMode, canPlay, pcm16, record, say, sfx, stop } from './audio.js';
 import { canListen, canSpeak, hasLine, listen, prepare, wake } from './voice.js';
 import { errorText, mood, roleplay } from './ai.js';
 import { WordText, closeWord } from './Word.jsx';
@@ -29,7 +30,7 @@ export function Calls({ onClose }) {
     {!ai ? <>
       <p className="second">Feste Situationen mit wechselnden Sätzen. Nichts verlässt dein Handy.</p>
       {!canListen() && <><Kit kit="ear" /><p className="muted small">Ohne das Ohr kannst du tippen</p></>}
-      <div className="sec">{CALLS.map((c) => <Item key={c.id} icon={c.fight ? 'drama' : 'phone'} title={c.title} sub={c.de} onClick={() => setRoom(c)} end={st.calls[c.id] ? <small className="muted">{st.calls[c.id]} ×</small> : null} />)}</div>
+      {GROUPS.map(([title, list]) => <section key={title}><h2 className="sec">{title}</h2>{list.map((c) => <Item key={c.id} icon={c.fight ? 'drama' : 'phone'} title={c.title} sub={c.de} onClick={() => setRoom(c)} end={st.calls[c.id] ? <small className="muted">{st.calls[c.id]} ×</small> : null} />)}</section>)}
     </> : !st.settings.aiCall ? <div className="panel">
       <h2>Was die KI bekommt</h2>
       <ul className="phrases">
@@ -83,10 +84,10 @@ function Room({ sc, st, onClose }) {
   };
   const turn = () => { setPhase('idle'); if (!type.current) hear(); };
   useEffect(() => {
-    on.current = true; sfx('ring'); if (!sc.ai) { prepare(`call-${sc.id}`); prepare('talk'); }
+    on.current = true; callMode(true); sfx('ring'); if (!sc.ai) { prepare(`call-${sc.id}`); prepare('talk'); }
     if (canListen()) wake('ear').catch(() => {});
     const t = setTimeout(async () => { if (await speak(brain.first())) turn(); }, 1300);
-    return () => { on.current = false; clearTimeout(t); rec.current?.stop(); stop(); closeWord(); const n = turns.current; if (n) update((s) => E.act(s, 'out', Math.min(20, (Date.now() - began.current) / 6e4))); };
+    return () => { on.current = false; clearTimeout(t); rec.current?.stop(); stop(); callMode(false); closeWord(); const n = turns.current; if (n) update((s) => E.act(s, 'out', Math.min(20, (Date.now() - began.current) / 6e4))); };
   }, []); // eslint-disable-line
 
   // Hört zu, bis man fertig geredet hat. Die Aufnahme wird auf dem Gerät zu Text und dann verworfen.
@@ -104,7 +105,7 @@ function Room({ sc, st, onClose }) {
       if (closing || !r) return; closing = true; const c = await r.stop(); rec.current = null; if (!on.current) return;
       if (drop || !spoke) { setPhase('idle'); return; }
       setPhase('think');
-      const hums = sc.ai ? null : (sc.fight ? FIGHT_TALK : sc.id === 'pizza' ? TALK_DU : TALK).hum; // kurzes «Aha», während das Handy noch rechnet
+      const hums = sc.ai ? null : talkOf(sc).hum; // kurzes «Aha», während das Handy noch rechnet
       const h = hums && Math.random() < 0.5 && any(hums); hum.current = h && hasLine(h) ? say(h, { voice: sc.v }) : null;
       try { const { text: said } = await listen(await pcm16(c.buf)); if (!on.current) return; await hum.current; if (!on.current) return; if (said.trim()) send(said.trim(), true); else { setPhase('idle'); setErr('Nicht verstanden. Sag es nochmal.'); } } catch { if (on.current) { setPhase('idle'); setTyping(true); setErr('Die Spracherkennung läuft gerade nicht. Du kannst tippen.'); } }
     };
@@ -134,7 +135,7 @@ function Room({ sc, st, onClose }) {
       <header className="call-top"><h2>{sc.title}</h2><p className="second" role="status">{SAY[phase]} · {Math.floor(sec / 60)}:{String(sec % 60).padStart(2, '0')}</p></header>
       <main className="chat-log">
         {log.map((m, i) => <div key={i} className={`msg ${m.who}`}>
-          <p lang="ro">{hide && m.who === 'bot' && phase !== 'end' ? <button type="button" onClick={() => setHide(false)}>Text zeigen</button> : <WordText text={m.ro} />}</p>
+          <p lang="ro">{hide && m.who === 'bot' && phase !== 'end' ? <button type="button" onClick={() => setHide(false)}>Text zeigen</button> : <WordText text={m.ro} net={m.who === 'me' ? 'no' : 'ask'} />}</p>
           {m.who === 'bot' && canPlay(m.ro) && phase !== 'talk' && phase !== 'rec' && <button type="button" className="icon-btn" aria-label="Nochmal anhören" onClick={() => say(m.ro, { voice: sc.v })}><Icon n="play" /></button>}
           {m.meant && <p className="coach"><Icon n="ear" /><span>Verstanden als <b lang="ro">{m.meant}</b></span></p>}
           {m.de && <p className="coach"><Icon n="bulb" /><span>{m.de}</span></p>}

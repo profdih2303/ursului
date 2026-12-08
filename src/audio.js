@@ -7,7 +7,11 @@ let ctx;
 const ac = () => (ctx ||= new (window.AudioContext || window.webkitAudioContext)());
 // iOS lässt resume() manchmal für immer hängen, wenn der Ton unterbrochen wurde
 const resume = () => Promise.race([ac().resume().catch(() => {}), new Promise((ok) => setTimeout(ok, 1200))]);
-const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* nur Safari */ } };
+let mode = ''; let inCall = false; let recording = false;
+const session = (type) => { if (type === mode) return; try { if (navigator.audioSession) { navigator.audioSession.type = type; mode = type; } } catch { /* nur Safari */ } };
+// Normal mischt sich der Ton unter die Musik. Nur Telefonate übernehmen den Lautsprecher ganz.
+const quiet = () => session(inCall || get().settings.loud ? 'playback' : 'ambient');
+export const callMode = (on) => { inCall = on; if (!recording) quiet(); };
 
 // Die eingebaute Stimme des Geräts spricht nur, wenn man sie in den Einstellungen als Ersatz erlaubt.
 let voices = [];
@@ -19,7 +23,7 @@ const phone = () => (get().settings.phoneVoice ? voices.find((v) => /^ro/i.test(
 let primed = false;
 export function unlock() { // iOS erlaubt Ton erst nach dem ersten Tippen
   if (!primed && phone()) { primed = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); }
-  if (!recording) session('playback');
+  if (!recording) quiet();
   ac().resume?.().catch(() => {});
   load();
 }
@@ -56,7 +60,7 @@ const start = (b, rate, my) => new Promise((ok) => {
   const s = ac().createBufferSource(); s.buffer = rate < 0.97 ? stretch(b, rate) : b; s.connect(ac().destination); s.onended = ok; setTimeout(ok, s.buffer.duration * 1000 + 2500); s.start(); current = s;
 });
 export async function playBuffer(b, rate = 1, id = 'buffer') {
-  stop(); const my = token; set({ id, phase: 'on' }); session('playback'); await resume();
+  stop(); const my = token; set({ id, phase: 'on' }); quiet(); await resume();
   await start(b, rate, my); if (my === token) set({ id: null, phase: '' });
 }
 const toBuffer = ({ x, rate }) => { const b = ac().createBuffer(1, x.length, rate); let peak = 0.1; for (const v of x) peak = Math.max(peak, Math.abs(v)); const g = 0.85 / peak; const d = b.getChannelData(0); for (let i = 0; i < x.length; i++) d[i] = x[i] * g; return b; };
@@ -64,7 +68,7 @@ const fixed = async (t, v) => decode(await V.line(t, v));
 
 // Gibt true zurück, wenn bis zum Ende gesprochen wurde
 export async function say(text, { rate = 1, dialect = false, voice, live = false, id = text } = {}) {
-  stop(); const my = token; set({ id, phase: 'wait' }); session('playback');
+  stop(); const my = token; set({ id, phase: 'wait' }); quiet();
   const on = () => { if (my === token && state.phase !== 'on') set({ id, phase: 'on' }); };
   let ok = false;
   try {
@@ -85,17 +89,16 @@ export async function say(text, { rate = 1, dialect = false, voice, live = false
 }
 
 /* ---------- Aufnehmen: bleibt auf dem Gerät ---------- */
-let recording = false;
 export async function record({ onLevel } = {}) {
   stop(); recording = true; session('play-and-record');
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { recording = false; session('playback'); throw e; }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); } catch (e) { recording = false; quiet(); throw e; }
   const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t));
   const rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
   const parts = []; let timer; let src;
   if (onLevel) { src = ac().createMediaStreamSource(stream); const an = ac().createAnalyser(); an.fftSize = 1024; src.connect(an); const d = new Float32Array(1024); timer = setInterval(() => { an.getFloatTimeDomainData(d); let s = 0; for (const v of d) s += v * v; onLevel(Math.sqrt(s / 1024)); }, 60); }
   rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
-  const done = new Promise((ok) => { rec.onstop = async () => { clearInterval(timer); src?.disconnect(); stream.getTracks().forEach((t) => t.stop()); recording = false; session('playback'); ok({ buf: await new Blob(parts).arrayBuffer(), type: rec.mimeType }); }; });
+  const done = new Promise((ok) => { rec.onstop = async () => { clearInterval(timer); src?.disconnect(); stream.getTracks().forEach((t) => t.stop()); recording = false; quiet(); ok({ buf: await new Blob(parts).arrayBuffer(), type: rec.mimeType }); }; });
   rec.start();
   return { stop: () => { if (rec.state !== 'inactive') rec.stop(); return done; } };
 }

@@ -1,7 +1,7 @@
 // Gesprächslogik der Offline-Telefonate: versteht ungenau Gehörtes, reagiert auf Rückfragen, Frechheiten und Zwischenfälle.
 import { plain } from './engine.js';
 import { INSULT, fits } from './content/calls.js';
-import { EVENTS, FIGHT_TALK, OPTIONAL, TALK, TALK_DU } from './content/talk.js';
+import { OPTIONAL, eventsOf, talkOf } from './content/talk.js';
 
 const recent = []; // zuletzt gesagte Sätze, auch über mehrere Gespräche
 export const any = (l) => { const free = l.filter((x) => !recent.includes(x)); const x = (free.length ? free : l)[Math.floor(Math.random() * (free.length || l.length))]; recent.push(x); if (recent.length > 60) recent.shift(); return x; };
@@ -34,7 +34,7 @@ export function guess(step, t) { // Was war wohl gemeint? Gibt einen passenden T
 const OFF = /(^| )(film|filme|fotbal|fotbalul|meci|meciul|poezie|poezia|gluma|robot|iubesc|iubire|singur ma|ma simt singur|trist|trista|alegerile|politica|presedinte|capitala|program scrie|scrie mi|muzica mea|visat|inteligenta artificiala)( |$)/;
 const RUDE = /\b(nesimtit\w*|idiot\w*|tampit\w*|cretin\w*|imbecil\w*|fraier\w*|prostule|proasto|boule|magarule|dracu\w*|naibii|pula|pulii|fut|futu|fute|futut\w*|pizda|pizdii|muie|sictir|labagi\w*|curva|ma ta|gura ma|taci din gura|cara te)\b/;
 const SIDE = [
-  ['slow', /\b(mai (rar|incet)|prea repede|vorbiti rar)\b/],
+  ['slow', /\b(mai (rar|incet)|vorbiti (prea )?repede|vorbesti (prea )?repede|vorbiti rar)\b/],
   ['again', /\b(n am inteles|nu inteleg|nu am inteles|mai spuneti|mai zi|mai ziceti|repeta\w*|n am auzit|nu am auzit|nu aud|ce ati (zis|spus)|ce ai zis|poftim|cum adica)\b|^(ce|cum|ha)$/],
   ['wait', /\b(o secunda|o clipa|un moment|moment|stati putin|stai putin|un minut|sa ma gandesc|hm+)\b/],
   ['lang', /\b(germana|engleza|nemteste|englezeste|elvetia\w*|strain\w*|invat romana)\b/],
@@ -47,7 +47,7 @@ const SIDE = [
 ];
 
 /* ---------- Vorausdenken: «O bere și niște sarmale» beantwortet zwei Fragen ---------- */
-const WEAK = /^(fost|nou|masina|noapte|scoala|trecuta|ieri|plat\w*|prost|rece|problema|mult|putin|zece|opt|cinci|doua|doi|trei|patru|sase|sapte|noua|unu|una|azi|acum|luni|marti|joi|seara|ora|dupa|primul|prima|control\w*|telefon\w*|bani|aici|sunt|pizza|scara|cred|poftim|poftiti|multumesc|desigur|strada|numarul|bloc\w*)$/;
+const WEAK = /^(acasa|cadouri|ciocolata|haine|doar|fost|nou|masina|noapte|scoala|trecuta|ieri|plat\w*|prost|rece|problema|mult|putin|zece|opt|cinci|doua|doi|trei|patru|sase|sapte|noua|unu|una|azi|acum|luni|marti|joi|seara|ora|dupa|primul|prima|control\w*|telefon\w*|bani|aici|sunt|pizza|scara|cred|poftim|poftiti|multumesc|desigur|strada|numarul|bloc\w*)$/;
 function ahead(steps, i, t, used) {
   const out = [];
   for (let k = i + 1; k < steps.length; k++) {
@@ -63,14 +63,14 @@ function ahead(steps, i, t, used) {
 
 const shuffle = (l) => l.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 function plan(c) { // Jedes Gespräch läuft etwas anders ab
-  if (c.fight) { const last = c.steps.at(-1); return [c.steps[0], ...shuffle([...c.steps.slice(1, -1), ...FIGHT_TALK.steps]).slice(0, 3 + Math.floor(Math.random() * 3)), last].map((s) => ({ ...s })); }
-  const steps = c.steps.filter((_, i) => !(OPTIONAL[c.id] || []).includes(i) || Math.random() < 0.6).map((s) => ({ ...s }));
-  for (const e of shuffle(EVENTS[c.id] || []).slice(0, Math.random() < 0.35 ? 2 : 1)) steps.splice(1 + Math.floor(Math.random() * (steps.length - 1)), 0, { ...e, event: true });
+  if (c.fight) { const last = c.steps.at(-1); return [c.steps[0], ...shuffle([...c.steps.slice(1, -1), ...talkOf(c).steps]).slice(0, 3 + Math.floor(Math.random() * 3)), last].map((s) => ({ ...s })); }
+  const steps = c.steps.filter((_, i) => !(OPTIONAL[c.id] || c.skip || []).includes(i) || Math.random() < 0.6).map((s) => ({ ...s }));
+  for (const e of shuffle(eventsOf(c)).slice(0, Math.random() < 0.35 ? 2 : 1)) steps.splice(1 + Math.floor(Math.random() * (steps.length - 1)), 0, { ...e, event: true });
   return steps;
 }
 
 export function script(c, fixed) {
-  const L = c.fight ? FIGHT_TALK : c.id === 'pizza' ? TALK_DU : TALK; const steps = fixed ? c.steps.map((s) => ({ ...s })) : plan(c);
+  const L = talkOf(c); const steps = fixed ? c.steps.map((s) => ({ ...s })) : plan(c);
   let i = 0; let ask = any(steps[0].ask); let miss = 0; let temper = 0; const said = [];
   const again = () => { const other = steps[i].ask.filter((x) => x !== ask); ask = other.length ? any(other) : ask; return ask; };
   return {

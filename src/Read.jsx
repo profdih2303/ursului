@@ -5,6 +5,7 @@ import * as E from './engine.js';
 import { update, useStore } from './store.js';
 import { sfx, stop } from './audio.js';
 import { WordText, closeWord } from './Word.jsx';
+import { sentences, translate } from './translate.js';
 import { Back, Item } from './Practice.jsx';
 
 const api = async (p, signal) => {
@@ -74,6 +75,17 @@ function Reader({ t, onClose }) {
   const [quiz, setQuiz] = useState(null); const [fill, setFill] = useState([]); const [done, setDone] = useState(null);
   const began = useRef(Date.now()); const [first] = useState(() => E.cloze(t.body));
   useEffect(() => { window.scrollTo(0, 0); const t0 = began.current; return () => { stop(); closeWord(); const min = Math.min(15, (Date.now() - t0) / 6e4); if (min > 0.3) update((s) => E.act(s, 'in', min)); }; }, []);
+  // Satz für Satz auf Deutsch, bei Wikipedia-Artikeln danach auch offline da
+  const [list] = useState(() => sentences(t.body)); const [de, setDe] = useState(t.tr || []); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [fail, setFail] = useState(false); const on = useRef(true);
+  useEffect(() => { on.current = true; return () => { on.current = false; }; }, []);
+  const german = async () => {
+    if (show) { setShow(false); return; }
+    setShow(true); setFail(false); const out = [...de]; const open = list.map((_, i) => i).filter((i) => !out[i]); if (!open.length) return;
+    setBusy(true); let bad = false;
+    await Promise.all([0, 1, 2].map(async () => { while (open.length && on.current && !bad) { const i = open.shift(); try { out[i] = await translate(list[i]); if (on.current) setDe([...out]); } catch { bad = true; } } }));
+    if (!bad && list.every((_, i) => out[i])) update((s) => { const x = s.texts.find((y) => y.id === t.id); if (x) x.tr = out; });
+    if (on.current) { setBusy(false); setFail(bad); }
+  };
   const g = Object.fromEntries(Object.entries(t.g).map(([k, v]) => [E.clean(k), v]));
   const check = () => {
     const right = quiz.blanks.filter((b, i) => quiz.parts[b] === quiz.bank[fill[i]]).length;
@@ -89,11 +101,14 @@ function Reader({ t, onClose }) {
   return (
     <div className="screen pad reader">
       <Back to="Lesen" onClick={onClose} />
-      <h1 lang="ro">{t.title}</h1>
+      <h1 lang="ro"><WordText text={t.title} net="auto" /></h1>
       <p className="muted">{t.kind} · {t.de}{t.url && <> · <a href={t.url} target="_blank" rel="noreferrer">Original</a></>}</p>
       {!quiz && <>
         <Speaker text={t.body} big label="Vorlesen" />
-        <p className="text" lang="ro"><WordText text={t.body} gloss={g} /></p>
+        <Btn kind="soft" className="wide" aria-pressed={show} disabled={busy} onClick={german}>{busy ? 'Übersetzt' : show ? 'Deutsch ausblenden' : 'Sätze auf Deutsch zeigen'}</Btn>
+        {show ? list.map((s, i) => <div className="pair" key={i}><p className="text" lang="ro"><WordText text={s} gloss={g} de={de[i]} net="auto" /></p><p className="second">{de[i] || (busy ? '…' : '')}</p></div>) : <p className="text" lang="ro"><WordText text={t.body} gloss={g} net="auto" /></p>}
+        {show && fail && <p className="error" role="alert">Die Übersetzung braucht Internet. Versuch es gleich nochmal.</p>}
+        {show && <p className="muted small">Maschinell übersetzt von Wikimedia, kann ungenau sein</p>}
         {first.blanks.length >= 2 && <Btn className="wide" onClick={() => { stop(); closeWord(); setQuiz(first); setFill([]); }}>Zum Lückenquiz</Btn>}
       </>}
       {quiz && <>

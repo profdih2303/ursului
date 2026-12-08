@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Bear from './Bear.jsx';
 import { Btn, Confetti, Curve, Icon, Speaker, Windows } from './ui.jsx';
-import { WordText, closeWord } from './Word.jsx';
+import { WordText, closeWord, openWord } from './Word.jsx';
 import { act, clean, exercise, finish, grade, isSpeak, passMark, placementUnit, plain, spoken, tokens, trackAnswer } from './engine.js';
 import { canMake, freshKeys, skillBy, skillOf } from './skills.js';
 import { canListen, listen } from './voice.js';
@@ -12,7 +12,7 @@ import { canPlay, decode, lineBuffer, pcm16, pitch, playBuffer, record, say, sfx
 const TITLES = { gap: 'Ergänze das Wort', err: 'Tippe auf das falsche Wort', listen: 'Was hörst du?', build: 'Sag es auf Rumänisch', dict: 'Bau nach, was du hörst', speak: 'Hör zu und sprich nach' };
 const CHEERS = ['Bravo', 'Super', 'Exact', 'Foarte bine', 'Așa da', 'Perfect'];
 
-const Gapped = ({ ro, fill }) => { const [a, b] = ro.split('___'); return b === undefined ? <WordText text={ro} /> : <><WordText text={a} /><span className="hole">{fill || ' '}</span><WordText text={b} /></>; };
+const Gapped = ({ ro, fill, de }) => { const [a, b] = ro.split('___'); const p = { de, net: 'miss' }; return b === undefined ? <WordText text={ro} {...p} /> : <><WordText text={a} {...p} /><span className="hole">{fill || ' '}</span><WordText text={b} {...p} /></>; };
 
 // Hinweise kommen nur auf Knopfdruck und zählen im Lernprofil als halbe Antwort.
 function hintFor(ex) {
@@ -40,7 +40,7 @@ function Gap({ ex, value, set, locked, submit }) {
   const ref = useRef(null);
   const add = (c) => { const el = ref.current; const p = el.selectionStart ?? el.value.length; set(el.value.slice(0, p) + c + el.value.slice(el.selectionEnd ?? p)); requestAnimationFrame(() => { el.focus(); el.setSelectionRange(p + 1, p + 1); }); };
   return <>
-    {!ex.vocab && <p className="ro" lang="ro"><Gapped ro={ex.ro} fill={value} /></p>}
+    {!ex.vocab && <p className="ro" lang="ro"><Gapped ro={ex.ro} fill={value} de={ex.de} /></p>}
     <input ref={ref} className="input" lang="ro" value={value || ''} disabled={locked} onChange={(e) => set(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && value?.trim() && submit()}
       placeholder="Deine Antwort" aria-label="Antwort" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck="false" />
     <div className="chars">{['ă', 'â', 'î', 'ș', 'ț'].map((c) => <button type="button" key={c} disabled={locked} onPointerDown={(e) => e.preventDefault()} onClick={() => add(c)}>{c}</button>)}</div>
@@ -84,7 +84,7 @@ export function SpeakBox({ ex, onDone, onSkip }) {
   };
   return <>
     <Speaker text={ex.ro} dialect={ex.dialect} big auto />
-    {show ? <p className="ro" lang="ro">{heard?.words ? heard.words.map(([w, ok], i) => <span key={i} className={ok ? '' : 'off'}>{w} </span>) : <WordText text={ex.ro} />}</p> : <Btn kind="ghost" onClick={() => setShow(true)}>Text zeigen</Btn>}
+    {show ? <p className="ro" lang="ro">{heard?.words ? heard.words.map(([w, ok], i) => <span key={i} className={ok ? '' : 'off'}>{w} </span>) : <WordText text={ex.ro} de={ex.de} net="miss" />}</p> : <Btn kind="ghost" onClick={() => setShow(true)}>Text zeigen</Btn>}
     <p className="second">{ex.de}</p>
     {ex.tip && <p className="tip"><Icon n="bulb" /><span>{ex.tip}</span></p>}
     <button type="button" className={`mic ${rec ? 'on' : ''}`} onClick={toggle} aria-label={rec ? 'Aufnahme stoppen' : 'Aufnehmen'}><Icon n={rec ? 'stop' : 'mic'} /></button>
@@ -111,7 +111,7 @@ export default function Lesson({ run, onClose }) {
   const [results, setResults] = useState([]);
   const [combo, setCombo] = useState(0); const [best, setBest] = useState(0);
   const [left, setLeft] = useState(60);
-  const [end, setEnd] = useState(null); const [ask, setAsk] = useState(false); const [hint, setHint] = useState(false);
+  const [end, setEnd] = useState(null); const [ask, setAsk] = useState(false); const [hint, setHint] = useState(false); const [look, setLook] = useState(false); const [peeked, setPeeked] = useState(false);
   const began = useRef(Date.now());
   const closed = useRef(false);
   const key = queue[pos];
@@ -138,7 +138,7 @@ export default function Lesson({ run, onClose }) {
     const t = setTimeout(() => setLeft(left - 1), 1000); return () => clearTimeout(t);
   }, [left, end]); // eslint-disable-line
 
-  const next = (q, rs, b) => { stop(); closeWord(); setHint(false); setRes(null); setValue(null); if (pos + 1 >= q.length) close(rs, b); else setPos(pos + 1); };
+  const next = (q, rs, b) => { stop(); closeWord(); setHint(false); setLook(false); setPeeked(false); setRes(null); setValue(null); if (pos + 1 >= q.length) close(rs, b); else setPos(pos + 1); };
   const start = useRef(queue.length);
   const settle = (r) => {
     const first = !results.some((x) => x.key === key);
@@ -146,7 +146,7 @@ export default function Lesson({ run, onClose }) {
     const c = r.ok ? combo + 1 : 0; const b = Math.max(best, c);
     const again = canMake(skillOf({ ...ex, key })) && ['g', 'u'].includes(key[0]) && ['pick', 'gap', 'err'].includes(ex.type) ? freshKeys(st, skillOf({ ...ex, key }), 1)[0] : null; // Falsch: gleiche Regel, neuer Satz
     const extra = queue.length - start.current; const q = !r.ok && !blitz && !placement && !exam && extra < 6 && queue.filter((k) => k === key).length < 2 ? [...queue, again || key] : queue; // höchstens 6 Zusatzaufgaben, jede nur einmal nochmal
-    if (first && !placement) update((s) => trackAnswer(s, { ...ex, key }, r.ok, undefined, { hinted: hint, marks: !!r.note }));
+    if (first && !placement) update((s) => trackAnswer(s, { ...ex, key }, r.ok, undefined, { hinted: hint || peeked, marks: !!r.note }));
     setResults(rs); setCombo(c); setBest(b); setQueue(q); sfx(r.ok ? 'ok' : 'bad');
     return { rs, q, b };
   };
@@ -182,6 +182,12 @@ export default function Lesson({ run, onClose }) {
   }
   if (!ex) return <div className="full end"><Bear mood="sleep" /><h1>Nichts zu üben</h1><p className="second">Schau morgen wieder vorbei</p><Btn onClick={onClose}>Zurück</Btn></div>;
 
+  // Nach «Wort übersetzen» schlägt der nächste Tipp nach, statt eine Antwort zu wählen. Zählt wie ein Hinweis.
+  const peek = (e) => {
+    if (!look) return; const b = e.target.closest('.opt,.chip'); const w = e.target.closest('.w');
+    if (b?.closest('[lang=ro]')) { e.preventDefault(); e.stopPropagation(); openWord(b.textContent, { net: 'miss' }); } else if (!w) return;
+    setLook(false); setPeeked(true);
+  };
   const full = ex.say || (ex.vocab && ex.type === 'gap' ? res?.solution : spoken(ex));
   const mean = ex.fresh || (ex.type === 'pick' && ex.ro && !ex.ro.includes('___')) ? '' : ex.vocab ? ex.de : ex.type === 'listen' && !res?.ok ? '' : ex.de;
   const props = { ex, value, set: setValue, locked: !!res };
@@ -192,18 +198,19 @@ export default function Lesson({ run, onClose }) {
       <Windows v={blitz ? left / 60 : pos / queue.length} n={blitz ? 20 : Math.min(24, queue.length)} label={blitz ? `${left} Sekunden` : `Aufgabe ${pos + 1} von ${queue.length}`} />
       <span className="combo">{blitz ? `${left}s` : combo >= 3 ? `${combo} ×` : ''}</span>
     </header>
-    <main className="task" key={`${key}-${pos}`}>
+    <main className={`task ${look ? 'look' : ''}`} key={`${key}-${pos}`} onClickCapture={peek}>
       <h2>{ex.title ? ex.title : ex.silent ? 'Was bedeutet das?' : TITLES[ex.type] || (ex.ro.includes('___') ? 'Was klingt richtig?' : ex.de)}</h2>
       {ex.fresh && skillBy[ex.skill] && <p className="muted small">Neu für dich gebaut: {skillBy[ex.skill].name}</p>}
       {ex.type === 'speak' ? <SpeakBox ex={ex} onSkip={skipSpeak} onDone={() => { const { rs, q, b } = settle({ ok: true }); next(q, rs, b); }} /> : <>
-        {['pick', 'gap', 'err', 'build'].includes(ex.type) && <div className="ask"><Bear size={78} mood={res ? (res.ok ? 'cheer' : 'sad') : 'think'} outfit={st.outfit} /><p>{ex.type === 'pick' && ex.ro && !ex.ro.includes('___') ? <span lang="ro">{res ? <WordText text={ex.ro} /> : ex.ro}</span> : ex.de}</p></div>}
-        {ex.type === 'pick' && <>{ex.ro.includes('___') && <p className="ro" lang="ro"><Gapped ro={ex.ro} fill={value} /></p>}<Options list={ex.options} value={value} answer={ex.answer} locked={!!res} ro={ex.ro.includes('___') || ex.say && !ex.ro} onPick={(o) => { setValue(o); if (blitz) submit(o); }} /></>}
-        {ex.type === 'listen' && <>{ex.silent ? <p className="ro" lang="ro">{ex.ro}</p> : <Speaker text={ex.ro} big auto />}<Options list={ex.options} value={value} answer={ex.de} locked={!!res} onPick={setValue} /></>}
+        {['pick', 'gap', 'err', 'build'].includes(ex.type) && <div className="ask"><Bear size={78} mood={res ? (res.ok ? 'cheer' : 'sad') : 'think'} outfit={st.outfit} /><p>{ex.type === 'pick' && ex.ro && !ex.ro.includes('___') ? <span lang="ro">{res || look ? <WordText text={ex.ro} net="miss" /> : ex.ro}</span> : ex.de}</p></div>}
+        {ex.type === 'pick' && <>{ex.ro.includes('___') && <p className="ro" lang="ro"><Gapped ro={ex.ro} fill={value} de={ex.de} /></p>}<Options list={ex.options} value={value} answer={ex.answer} locked={!!res} ro={ex.ro.includes('___') || ex.say && !ex.ro} onPick={(o) => { setValue(o); if (blitz) submit(o); }} /></>}
+        {ex.type === 'listen' && <>{ex.silent ? <p className="ro" lang="ro">{look ? <WordText text={ex.ro} net="miss" /> : ex.ro}</p> : <Speaker text={ex.ro} big auto />}<Options list={ex.options} value={value} answer={ex.de} locked={!!res} onPick={setValue} /></>}
         {ex.type === 'gap' && <Gap {...props} submit={submit} />}
         {ex.type === 'dict' && <Speaker text={ex.ro} big auto />}
         {(ex.type === 'build' || ex.type === 'dict') && <Build {...props} />}
         {ex.type === 'err' && <p className="ro words" lang="ro">{ex.ro.split(' ').map((w, i) => { const c = clean(w); return <button type="button" key={i} disabled={!!res} className={`chip ${value === c ? 'sel' : ''} ${res && c === clean(ex.wrong) ? 'good' : ''}`} onClick={() => { setValue(c); if (blitz) submit(c); }}>{w}</button>; })}</p>}
-        {!res && !blitz && <Hint ex={ex} used={hint} use={() => setHint(true)} />}
+        {!res && !blitz && <div className="helps"><Hint ex={ex} used={hint} use={() => setHint(true)} />
+          {(ex.type !== 'listen' || ex.silent) && !(ex.type === 'gap' && ex.vocab) && <button type="button" className="hint" aria-pressed={look} onClick={() => setLook(!look)}><Icon n="book" />{look ? 'Jetzt ein Wort antippen' : 'Wort übersetzen'}</button>}</div>}
       </>}
     </main>
     {ex.type !== 'speak' && <footer className={`check ${res ? (res.ok ? 'ok' : 'no') : ''}`}>
@@ -211,7 +218,7 @@ export default function Lesson({ run, onClose }) {
         <h3>{res.ok ? res.cheer : 'Nicht ganz'}</h3>
         {['pick', 'listen'].includes(ex.type) && !res.ok && !ex.ro.includes('___') && ![full, mean].includes(ex.type === 'listen' ? ex.de : ex.answer) && <p><b>{ex.type === 'listen' ? ex.de : ex.answer}</b></p>}
         {ex.type === 'err' && <p><b lang="ro">{res.solution}</b></p>}
-        {full && <p className="solved" lang="ro"><WordText text={full} /></p>}
+        {full && <p className="solved" lang="ro"><WordText text={full} de={mean || ex.de} net="miss" /></p>}
         {mean && <p lang="de">{mean}</p>}
         {res.note && <p>{res.note}</p>}{ex.why && <p>{ex.why}</p>}
         {full && canPlay(full) && <Speaker text={full} />}

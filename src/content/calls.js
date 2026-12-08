@@ -2,16 +2,16 @@
 // help = Beispielantworten [rumänisch, deutsch], any = jede Antwort zählt.
 // Muster laufen über Text ohne Akzente und Satzzeichen. Passt nichts, lenkt die Figur zurück (back).
 const s = (ask, on, help, any) => ({ ask, on, help, any });
-const YES = /\b(da|sigur|bine|ok|okay|desigur|normal|perfect|exact|vreau|as vrea|va rog|te rog|hai|merge|buna|bun)\b/;
-const NO = /\b(nu|fara|nimic|atat|gata|multumesc)\b/;
-const NUMB = /\b(un|una|unu|o|doi|doua|trei|patru|cinci|sase|sapte|opt|noua|zece|singur|singura|\w*sprezece|douazeci|\d+)\b/;
-const TIME = /\b(azi|astazi|maine|poimaine|luni|marti|miercuri|joi|vineri|sambata|duminica|acum|diseara|seara|dimineata|dupa|ora|saptamana|primul|\d+)\b/;
+export const YES = /\b(da|sigur|bine|ok|okay|desigur|normal|perfect|exact|vreau|as vrea|va rog|te rog|hai|merge|buna|bun)\b/;
+export const NO = /\b(nu|fara|nimic|atat|gata|multumesc)\b/;
+export const NUMB = /\b(un|una|unu|o|doi|doua|trei|patru|cinci|sase|sapte|opt|noua|zece|singur|singura|\w*sprezece|douazeci|\d+)\b/;
+export const TIME = /\b(azi|astazi|maine|poimaine|luni|marti|miercuri|joi|vineri|sambata|duminica|acum|diseara|seara|dimineata|dupa|ora|saptamana|primul|\d+)\b/;
 const PLACE = /\b(strada|str|bulevard\w*|hotel\w*|gara|aeroport\w*|piata|copou|palas|centru|numarul|tatarasi|nicolina|pacurari|podu|palat\w*|spital\w*|acasa|bloc\w*|scara)\b/;
-const PAY = [/\b(card\w*|telefon\w*)\b/, 'Apropiați cardul aici. A mers.', 'Puțin mai sus cu cardul. Gata.'];
-const CASH = [/\b(cash|cas|numerar|bani|suta|lei|restul|poftim|poftiti)\b/, 'Mulțumesc. Poftiți restul.', 'Aveți și mărunt? Nu-i nimic, mă descurc.'];
+export const PAY = [/\b(card\w*|telefon\w*)\b/, 'Apropiați cardul aici. A mers.', 'Puțin mai sus cu cardul. Gata.'];
+export const CASH = [/\b(cash|cas|numerar|bani|suta|lei|restul|poftim|poftiti)\b/, 'Mulțumesc. Poftiți restul.', 'Aveți și mărunt? Nu-i nimic, mă descurc.'];
 
 // Alles aus dem Fluchkurs, was in einem Streit als Konter durchgeht
-export const INSULT = /\b(nesimtit\w*|prost\w*|fraier\w*|tampit\w*|idiot\w*|magar\w*|bou\w*|taran\w*|vaca|jigodi\w*|lepra|drac\w*|naib\w*|cara te|valea|dispari|sictir|pul[ai]\w*|fut\w*|pizd\w*|curv\w*|cur|cacat\w*|rahat|ma ta|ma tii|ma sii|gura|ciocu\w*|fleanca|baga mi|bag picioarele|rupe|lua te ar|trasni te ar|manca te ar|focul|labar\w*|labagi\w*|muie|sug[ei]?|pis|cac|cacacios\w*|imputit\w*|mortii|bubui|muist\w*|nenorocit\w*|cretin\w*|imbecil\w*)\b/;
+export const INSULT = /\b(nesimtit\w*|prost\w*|proast\w*|hot(ule|ilor)|hoat\w*|escroc\w*|escroac\w*|mincinos\w*|mincinoas\w*|scorpi\w*|clovnule|uratule|orbule|fraier\w*|tampit\w*|idiot\w*|magar\w*|bou\w*|taran\w*|vaca|jigodi\w*|lepra|drac\w*|naib\w*|cara te|valea|dispari|sictir|pul[ai]\w*|fut\w*|pizd\w*|curv\w*|cur|cacat\w*|rahat|ma ta|ma tii|ma sii|gura|ciocu\w*|fleanca|baga mi|bag picioarele|rupe|lua te ar|trasni te ar|manca te ar|focul|labar\w*|labagi\w*|muie|sug[ei]?|pis|cac|cacacios\w*|imputit\w*|mortii|bubui|muist\w*|nenorocit\w*|cretin\w*|imbecil\w*)\b/;
 
 export const CALLS = [
   { id: 'restaurant', title: 'Im Restaurant', de: 'Bestell dir etwas zu essen', who: 'Chelner', v: 'M1',

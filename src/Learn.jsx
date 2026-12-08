@@ -48,7 +48,7 @@ export default function Learn({ start }) {
                 </li>
               );
             })}
-            <li className={share >= 0.9 ? 'done' : ''}><button type="button" onClick={() => words(u)}><span>40 Wörter</span><Windows v={share} n={5} label={`${Math.round(share * 100)} Prozent gefestigt`} /></button></li>
+            <li className={share >= 1 ? 'done' : ''}><button type="button" onClick={() => setOpen({ w: u })}><span>40 Wörter</span><Windows v={share} n={5} label={`${Math.round(share * 100)} Prozent gelernt`} /></button></li>
             <li className={st.missions[u.id] ? 'done' : ''}><button type="button" onClick={() => setOpen({ m: u })}><span>Mutprobe</span>{st.missions[u.id] ? <small>Gemacht</small> : <Icon n="chat" />}</button></li>
             <li className={`boss ${st.bosses[u.id] ? 'done' : ''}`}>
               <button type="button" onClick={() => setOpen({ u })}><span>Billettkontrolle</span>{st.bosses[u.id] ? <small>Bestanden</small> : <Icon n="boss" />}</button>
@@ -59,13 +59,19 @@ export default function Learn({ start }) {
       <p className="muted small pad">Mihais Linien sind erfunden, die Orte gibt es wirklich</p>
       {open && (
         <div className="sheet-bg" onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label={open.u ? 'Billettkontrolle' : open.m ? 'Mutprobe' : open.l.title}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label={open.u ? 'Billettkontrolle' : open.w ? '40 Wörter' : open.m ? 'Mutprobe' : open.l.title}>
             {open.u ? <>
               <Bear mood="think" size={104} outfit={st.outfit} />
               <h2>Billettkontrolle <span lang="ro">{open.u.stop}</span></h2>
               <p className="second">{E.lineOf(open.u) ? 20 : 12} Aufgaben, {Math.round(E.passMark('boss', open.u.id) * 100)} % müssen stimmen. Bestehst du, geht im Palast ein Licht an, und die nächste Station ist offen. Du kannst so auch vorausfahren.</p>
               <Btn className="wide" onClick={() => start({ kind: 'boss', id: open.u.id, title: open.u.de, keys: E.bossKeys(open.u, st) })}>Billett zeigen</Btn>
-            </> : open.m ? <>
+            </> : open.w ? (() => { const n = E.unitWords(st, open.w.id); return <>
+              <Bear mood="think" size={104} outfit={st.outfit} />
+              <h2>{n.learned} von {n.all} Wörtern gelernt</h2>
+              <p className="second">Ein Wort ist gelernt, wenn du es zweimal richtig hast: einmal erkannt, einmal geschrieben. Das geht am gleichen Tag, pro Runde kommen 12 Wörter.</p>
+              <p className="second small" style={{ marginTop: 12 }}>{n.solid} davon sitzen schon fest. Dafür fragt Mihai nach 1, 3 und 7 Tagen nochmal.{n.due > 0 && ` Heute sind ${n.due} zum Auffrischen dran.`}</p>
+              <Btn className="wide" onClick={() => words(open.w)}>{n.learned === n.all ? 'Nochmal üben' : 'Runde starten'}</Btn>
+            </>; })() : open.m ? <>
               <Bear size={104} outfit={st.outfit} />
               <h2>Mutprobe</h2><p>{MISSIONS[open.m.id]}</p>
               <p className="second small" style={{ marginTop: 12 }}>Mit echten Menschen, dein Ehrenwort zählt. Bringt 25 XP und 20 Honig.</p>

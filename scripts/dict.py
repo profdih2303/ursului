@@ -123,6 +123,7 @@ for (w, p), e in words.items():
     if e.get('q', 0) > 0: continue
     if good[w] - {p}: e['r'] = 99999 if 'de' not in e else e['r'] * 20   # seltene Nebenbedeutung eines bekannten Worts
     elif p == 'v' and w.endswith('a') and 'n' in good[w[:-1] + 'ă'] | good[w[:-1]]: e['r'] *= 20   # "mașina" ist fast immer das Auto
+    elif p == 'n' and w.endswith('a') and 'n' in good[w[:-1] + 'ă']: e['r'] *= 20   # "zona" ist fast immer die Zone, nicht die Gürtelrose
 keep = {k: e for k, e in words.items() if e['r'] < 30000 or e.get('q', 0) > 1 or (e.get('q') == 1 and e['r'] < 99999 and (len(k[0]) > 2))}
 ex_n = 0
 for (w, p), e in keep.items():
@@ -144,10 +145,17 @@ for (w, p), e in keep.items(): S[shard(w)].setdefault(w, []).append({k: v for k,
 for f, x in forms.items():
     y = [f'{w}|{p}' for _, w, p in sorted(x, key=lambda z: (not (z[1] == f and f'{f}|{z[2]}' in hand), z))[:4]]
     if y != [f'{f}|{y[0][-1]}']: Fm[shard(f)][f] = y if len(y) > 1 else y[0]
-for f in OUT.glob('*.json'): f.unlink()
+for f in OUT.glob('*-*.json'): f.unlink()   # more.json kommt aus more.py
 J = lambda n, o: (OUT / n).write_text(json.dumps(o, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
 for c in S: J(f'w-{c}.json', S[c])
 for c in Fm: J(f'f-{c}.json', Fm[c])
+# Seltene Wörter, nur kurz: [wortart, bedeutung]. Gebeugte Formen findet dict.js über die Endung. Wird erst geladen, wenn oben nichts steht.
+R = collections.defaultdict(dict); have = {w for w, _ in keep}
+for (w, p), e in sorted(words.items(), key=lambda x: x[1].get('q', -1), reverse=True):
+    if (w, p) in keep or w in have or ' ' in w or len(w) < 3 or not e['en'] and 'de' not in e: continue
+    R[shard(w)].setdefault(w, [p, ', '.join(e['de'][:3]) if 'de' in e else 'englisch: ' + '; '.join(e['en'][:2])])
+for c in R: J(f'r-{c}.json', R[c])
+print('Seltene', sum(map(len, R.values())), 'MB', round(sum(f.stat().st_size for f in OUT.glob('r-*.json')) / 1e6, 1))
 # Suchindex: häufige Wörter mit deutscher Übersetzung
 J('index.json', [[w, p, ', '.join(e['de'][:2])] for (w, p), e in sorted(keep.items(), key=lambda x: x[1]['r']) if 'de' in e and (e['r'] < 20000 or e['q'] > 0)])
 print('Wörter', len(keep), 'Formen', len(forms), 'Beispiele', ex_n, 'Paare', len(pairs), 'Qualität', collections.Counter(e.get('q', -1) for e in keep.values()))

@@ -50,7 +50,7 @@ export function Practice({ start, open }) {
       <Item icon="path" title="Offene Strecke" sub={`Jedes Mal neu, ${E.bigCount().words + E.wordCount} Wörter und ${E.bigCount().sents} Sätze`} onClick={() => E.bigCount().words && start({ kind: 'practice', title: 'Offene Strecke', keys: E.openKeys(st) })} />
       <Item icon="crown" title="Feinschliff C1 und C2" sub="Redewendungen, Ton, feine Unterschiede" onClick={() => start({ kind: 'practice', title: 'Feinschliff', strand: 'form', keys: E.shuffle(E.highKeys(st, 12)) })} />
       <h2 className="sec">Reden</h2>
-      <Item icon="phone" title="Telefonieren" sub="Restaurant, Kasse, Taxi und mehr" onClick={() => open('calls')} end={more} />
+      <Item icon="phone" title="Telefonieren" sub="31 Situationen, auch zum Streiten" onClick={() => open('calls')} end={more} />
       <Item icon="mic" title="Nachsprechen" sub="Sätze aus deinen Lektionen" onClick={() => go('speak', 'Sprechen', { speakOnly: true, strand: 'out' })} />
       <Item icon="drama" title="Fluchen und kontern" sub={`${CURSE_ALL.length} Ausdrücke, von harmlos bis heftig`} onClick={() => setView('curse')} end={more} />
       <h2 className="sec">Wiederholen</h2>

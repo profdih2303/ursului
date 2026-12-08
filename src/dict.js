@@ -20,14 +20,23 @@ async function raw(form) {
   for (const h of hits) { const [lemma, p] = h.split('|'); const e = await entry(lemma, p); if (e) out.push(e); }
   return out;
 }
+// 57 000 seltene Wörter, nur mit Kurzbedeutung. Gebeugte Formen über die Endung: aeronautice, aeronautică, aeronautic
+const ENDS = ['', 'ă', 'e', 'u', 'a', 'i', 'ie', 'ea', 'ui', 'iune', 'or'];
+async function rare(form, exact) {
+  const r = await load(`r-${shard(form)}`).catch(() => ({})); const get = (w) => { if (!Object.hasOwn(r, w)) return null; const [p, m] = r[w]; return m.startsWith('englisch: ') ? { w, p, en: m.slice(10).split('; '), rare: true } : { w, p, de: m.split(', '), q: 1, rare: true }; };
+  if (exact) return get(form);
+  for (let n = 0; n <= 6 && form.length - n >= 4; n++) for (const e of n ? ENDS : ['']) { const x = get(form.slice(0, form.length - n) + e); if (x) return x; }
+  return null;
+}
 export async function entry(lemma, p) {
-  const w = await load(`w-${shard(lemma)}`); if (!Object.hasOwn(w, lemma)) return null;
+  const w = await load(`w-${shard(lemma)}`); if (!Object.hasOwn(w, lemma)) return rare(lemma, true);
   const e = p ? w[lemma].find((x) => x.p === p) : w[lemma][0];
   return e ? { w: lemma, ...e } : null;
 }
 // Ergebnis: { word, parts?, entries }
 export async function lookup(word) {
   const form = normal(word); const entries = await raw(form);
+  if (!entries.length && !/[-' ]/.test(form)) { const r = await rare(form); return { word: form, entries: r ? [r] : [] }; }
   if (entries.length || !/[-']/.test(form)) return { word: form, entries };
   const bits = form.split(/[-']/).filter(Boolean); const parts = []; let all = [];
   for (const b of bits) {
@@ -73,6 +82,13 @@ export async function search(q, n = 30) {
   const p = plain(q).replace(/^a (?=\S)/, ''); if (!p) return [];
   const score = (x) => (x[3] === p ? 0 : x[4].split(', ').includes(p) ? 1 : x[3].startsWith(p) ? 2 : x[4].startsWith(p) ? 3 : ` ${x[4]}`.includes(` ${p}`) ? 4 : p.length > 3 && x[3].includes(p) ? 5 : 9);
   return idx.map((x) => [score(x), x]).filter((x) => x[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]);
+}
+// Findet die Suche wenig: gebeugte Formen und seltene Wörter
+export async function searchMore(q) {
+  const f = normal(q).replace(/^a (?=\S)/, ''); if (f.length < 3) return [];
+  const a = (await lookup(f).catch(() => ({ entries: [] }))).entries.map((e) => [e.w, e.p, short(e)]); const p = plain(f);
+  const r = await load(`r-${shard(f)}`).catch(() => ({}));
+  return [...a, ...Object.keys(r).filter((w) => plain(w).startsWith(p) && !a.some((x) => x[0] === w)).slice(0, 12).map((w) => [w, ...r[w]])];
 }
 export async function randomWord() { idx ||= (await load('index')).map((x) => [...x, plain(x[0]), plain(x[2])]); return idx[200 + Math.floor(Math.random() * 2500)][0]; }
 

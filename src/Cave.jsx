@@ -104,7 +104,7 @@ function Shop({ st }) {
 }
 
 const b64 = (buf) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = no; r.readAsDataURL(new Blob([buf])); });
-const SETTINGS = [['sound', 'Soundeffekte'], ['mic', 'Sprechaufgaben in Lektionen'], ['audioOnly', 'Text beim Nachsprechen verstecken'], ['phoneVoice', 'Roboterstimme des Handys als Ersatz']];
+const SETTINGS = [['sound', 'Soundeffekte'], ['mic', 'Sprechaufgaben in Lektionen'], ['audioOnly', 'Text beim Nachsprechen verstecken'], ['phoneVoice', 'Roboterstimme des Handys als Ersatz'], ['loud', 'Ton auch im Stummmodus, stoppt Musik']];
 
 async function saveFile(file) {
   if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer: coarse)').matches) await navigator.share({ files: [file] });

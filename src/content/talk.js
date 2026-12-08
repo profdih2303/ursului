@@ -77,7 +77,7 @@ export const EVENTS = {
 // Diese Fragen kommen nicht in jedem Gespräch
 export const OPTIONAL = { restaurant: [3], casa: [0, 4], taxi: [4], farmacie: [4], hotel: [4], gara: [4], piata: [3], programare: [4], pizza: [2], curier: [3] };
 
-const BOLD = /\b(nu|ba|tu|eu|da|si|ce|cine|vorbeste|vorbesti|frumos|crezi|politia|chem|locul|loc|masina|muta|pleaca|taci|gura|treaba|lasa|pace|zici|stii)\b/;
+const BOLD = /\b(nu|ba|tu|eu|da|si|ce|cine|vorbeste|vorbesti|frumos|crezi|politia|chem|locul|loc|masina|muta|pleaca|taci|gura|treaba|lasa|pace|zici|stii|auda|abia|terminat|nimeni|inceput|rusine|tie)\b/;
 export const FIGHT_TALK = {
   same: ['Asta ai mai zis-o. Altceva n-ai?', 'Te repeți, campionule.', 'Schimbă placa, că am auzit-o.'],
   mother: ['Băi, de mama să nu te legi!', 'Mama mea te-ar bate cu papucul.', 'Zi-i și ei în față, dacă ai curaj!'],
@@ -92,5 +92,18 @@ export const FIGHT_TALK = {
     e(['Știi tu cine sunt eu?', 'Eu am pile la primărie, să știi!'], [[INSULT, 'Îți notez numărul, să știi!', 'O să regreți vorba asta.'], [BOLD, 'Mă rog, nici nu contează.', 'Bine, nu sunt nimeni. Și?']], [['Ești un fraier, atât.', 'Du bist ein Trottel, mehr nicht.'], ['Cine te-a întrebat?', 'Wer hat dich gefragt?']]),
   ],
 };
+// Für jeden anderen Streit, ohne Parkplatz
+export const FIGHT_ANY = {
+  same: FIGHT_TALK.same, mother: FIGHT_TALK.mother, again: FIGHT_TALK.again, hum: FIGHT_TALK.hum,
+  polite: ['Ce politicos, dintr-odată! Nu ține.', 'Cu frumosul nu merge la mine.', 'Acum o dai pe drăgălășenii?'],
+  sorry: ['Acum îți pare rău, da?', 'Scuzele nu ajută la nimic.'],
+  steps: [
+    e(['Știi tu cine sunt eu?', 'Am un văr la poliție, să știi!'], [[INSULT, 'O să regreți vorba asta.', 'Îi spun și lui văru-meu ce-ai zis!'], [BOLD, 'Mă rog, nici nu contează.', 'E văr de-al doilea, dar tot văr.']], [['Cine te-a întrebat?', 'Wer hat dich gefragt?'], ['Ești un nimeni, atât.', 'Du bist ein Niemand, mehr nicht.'], ['Mă doare-n cur cine ești!', 'Mir scheissegal, wer du bist!']]),
+    e(['Se uită lumea la noi. Nu ți-e rușine?', 'Mai încet, că ne aude tot cartierul!'], [[INSULT, 'Bravo, acum știe toată strada.', 'Auziți, oameni buni, cum vorbește!'], [BOLD, 'Mie? Niciodată.', 'Să se uite, n-am treabă.']], [['Să-ți fie ție rușine!', 'Schäm du dich!'], ['Nu mi-e rușine deloc.', 'Ich schäme mich gar nicht.'], ['Să audă toți ce nesimțire!', 'Sollen alle hören, was für eine Frechheit!']]),
+    e(['Ai terminat sau mai ai?', 'Atât poți? Mă așteptam la mai mult.'], [[INSULT, 'A, mai aveai. Frumos.', 'Asta e nouă, o țin minte.'], [BOLD, 'Bine, te ascult. Sau nu.', 'Vorbe, vorbe.']], [['Nu, abia am început!', 'Nein, ich fange gerade erst an!'], ['Tacă-ți fleanca!', 'Halt die Klappe!'], ['Cu tine am terminat.', 'Mit dir bin ich fertig.']]),
+  ],
+};
+export const eventsOf = (c) => EVENTS[c.id] || c.events || [];
+export const talkOf = (c) => ({ ...(c.id === 'parcare' ? FIGHT_TALK : c.fight ? FIGHT_ANY : c.id === 'pizza' ? TALK_DU : TALK), ...c.talk });
 // Alle Sätze pro Stimme, für die Aufnahme
-export const talkLines = (c) => { const l = c.fight ? FIGHT_TALK : c.id === 'pizza' ? TALK_DU : TALK; return [...Object.entries(l).filter(([k]) => k !== 'steps').flatMap((x) => x[1]), ...[...(EVENTS[c.id] || []), ...(l.steps || [])].flatMap((x) => [...x.ask, ...x.on.flatMap((o) => o.slice(1)), ...(x.any || [])])]; };
+export const talkLines = (c) => { const { steps = [], ...l } = talkOf(c); return [...Object.values(l).flat(), ...[...eventsOf(c), ...steps].flatMap((x) => [...x.ask, ...x.on.flatMap((o) => o.slice(1)), ...(x.any || [])])]; };

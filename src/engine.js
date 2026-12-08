@@ -196,7 +196,7 @@ export const fresh = () => ({
   outfits: [], outfit: null, boostUntil: 0, badges: {}, texts: [],
   words: {}, rev: {}, missions: {}, final: null,
   skill: {}, seen: [], looked: {}, act: {}, said: [], calls: {}, pairs: {}, more: {}, sent: {}, pos: null, high: {}, levels: 1, chest: '', decor: [], paint: null, paints: [], cups: {},
-  settings: { sound: true, audioOnly: false, mic: true, times: ['18:30'], inCalendar: '', phoneVoice: false, aiCall: false },
+  settings: { sound: true, audioOnly: false, mic: true, times: ['18:30'], inCalendar: '', phoneVoice: false, loud: false, aiCall: false },
 });
 
 export const LEAGUES = ['Holz', 'Bronze', 'Silber', 'Gold', 'Bernstein', 'Voroneț-Blau'];
@@ -304,10 +304,13 @@ export function trackAnswer(st, ex, ok, day = dayKey(), { hinted = false, marks 
 /* ---------- Wortschatz: wächst nur, wenn man das Wort nach Tagen noch kann ---------- */
 const WORD_DAYS = [0, 1, 3, 7, 16, 35, 90];
 const SOLID = 4; // viermal richtig, verteilt über mindestens 11 Tage
+// k = wie oft richtig, zählt sofort. b = Stufe im Langzeitgedächtnis, steigt nur an einem späteren Tag.
+const LEARNED = 2;
+const times = (w) => (w ? w.k ?? Math.min(LEARNED, w.b) : 0);
 function trackWord(st, ro, ok, day) {
-  const w = st.words[ro] || { b: 0, due: day };
-  if (!ok) st.words[ro] = { b: Math.max(0, w.b - 2), due: day };
-  else if (w.due <= day) { const b = Math.min(WORD_DAYS.length - 1, w.b + 1); st.words[ro] = { b, due: addDays(day, WORD_DAYS[b]) }; }
+  const w = st.words[ro] || { b: 0, due: day }; const k = Math.max(0, Math.min(LEARNED, times(w) + (ok ? 1 : -1)));
+  if (!ok) st.words[ro] = { b: Math.max(0, w.b - 2), due: day, k };
+  else if (w.due <= day) { const b = Math.min(WORD_DAYS.length - 1, w.b + 1); st.words[ro] = { b, due: addDays(day, WORD_DAYS[b]), k }; } else st.words[ro] = { ...w, k };
 }
 // Überfällige Wörter zählen erst nach dem Auffrischen wieder
 export const solidWords = (st, day = dayKey()) => ALL_WORDS.filter((w) => st.words[w.ro]?.b >= SOLID && st.words[w.ro].due > day).length;
@@ -316,9 +319,9 @@ export const dueWords = (st, day = dayKey(), list = ALL_WORDS) => list.filter((w
 export function wordKeys(st, unitId, day = dayKey()) {
   const list = unitId ? VOCAB[unitId] : ALL_WORDS;
   let use = shuffle(dueWords(st, day, list));
-  if (unitId) use = [...use, ...list.filter((w) => !st.words[w.ro])];
+  if (unitId) { const half = shuffle(list.filter((w) => st.words[w.ro]?.due > day && times(st.words[w.ro]) < LEARNED)); use = [...use, ...half.slice(0, 6), ...list.filter((w) => !st.words[w.ro]), ...half.slice(6)]; }
   if (!use.length && unitId) use = shuffle(list);
-  return use.slice(0, 12).map((w) => { const b = st.words[w.ro]?.b || 0; return `v:${w.ro}:${b === 0 ? 'pick' : b === 2 && w.pl ? 'pl' : 'type'}`; });
+  return use.slice(0, 12).map((w) => { const x = st.words[w.ro]; const b = Math.max(x?.b || 0, times(x)); return `v:${w.ro}:${!times(x) ? 'pick' : b === 2 && w.pl ? 'pl' : 'type'}`; });
 }
 /* ---------- Persönliches Training ---------- */
 const mineOf = (st) => Object.entries(st.looked).filter(([, l]) => l.de && !l.de.startsWith('englisch') && (l.keep || l.n > 1));
@@ -342,7 +345,8 @@ export function act(st, strand, min, day = dayKey()) { const d = st.act[day] || 
 export const strandWeek = (st, day = dayKey()) => { const sum = { in: 0, out: 0, form: 0, flow: 0 }; for (let i = 0; i < 7; i++) for (const [k, v] of Object.entries(st.act[addDays(day, -i)] || {})) sum[k] += v; return sum; };
 
 // Anteil 0 bis 1: jede gefestigte Stufe zählt
-export const wordShare = (st, unitId) => VOCAB[unitId].reduce((n, w) => n + Math.min(SOLID, st.words[w.ro]?.b || 0), 0) / (VOCAB[unitId].length * SOLID);
+export const wordShare = (st, unitId) => VOCAB[unitId].reduce((n, w) => n + times(st.words[w.ro]), 0) / (VOCAB[unitId].length * LEARNED);
+export const unitWords = (st, unitId, day = dayKey()) => { const l = VOCAB[unitId]; return { all: l.length, learned: l.filter((w) => times(st.words[w.ro]) >= LEARNED).length, solid: l.filter((w) => st.words[w.ro]?.b >= SOLID).length, due: dueWords(st, day, l).length }; };
 
 /* ---------- Offene Strecke: tausende Wörter und Sätze nach der Häufigkeit, nie zu Ende ---------- */
 let big = { words: [], sents: [] }; let wordAt = new Map(); let sentAt = new Map();
