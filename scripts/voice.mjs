@@ -73,9 +73,9 @@ for (const [k, pack] of jobs) {
 if (of > 1) { console.log('Teil fertig', part); process.exit(0); }
 // Pakete bauen
 const DIR = 'public/voice'; fs.rmSync(DIR, { recursive: true, force: true }); fs.mkdirSync(DIR, { recursive: true });
-const index = {}; const packs = {}; const weak = [];
+const miss = {}; const index = {}; const packs = {}; const weak = [];
 for (const [k, pack] of jobs) {
-  const f = path.join(OUT, id(k)); const m = JSON.parse(fs.readFileSync(`${f}.json`, 'utf8'));
+  const f = path.join(OUT, id(k)); if (!fs.existsSync(`${f}.json`)) { miss[pack] = (miss[pack] || 0) + 1; continue; } const m = JSON.parse(fs.readFileSync(`${f}.json`, 'utf8'));
   const limit = pack === 'pairs' ? 0 : norm(m.text).length < 8 ? 0.5 : 0.34;
   if (m.err > 0.2) weak.push(`${m.err} ${pack} ${m.v} ${m.text} => ${m.got}`);
   if (m.err > limit) continue;
@@ -87,4 +87,5 @@ const info = Object.fromEntries(Object.entries(packs).map(([p, d]) => [p, [d.siz
 fs.writeFileSync(`${DIR}/index.json`, JSON.stringify({ packs: info, clips: index }));
 fs.writeFileSync(path.join(RAW, 'weak.txt'), weak.sort().reverse().join('\n'));
 console.log('fertig', Object.keys(index).length, 'Texte', Math.round(Object.values(packs).reduce((a, p) => a + p.size, 0) / 1e6), 'MB, unsicher', weak.length);
+if (Object.keys(miss).length) console.log('fehlt noch', miss);
 process.exit(0);

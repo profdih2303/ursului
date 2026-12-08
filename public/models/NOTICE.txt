@@ -1,0 +1,3 @@
+Stimme: Supertonic 3 (Supertone), Modell unter OpenRAIL-M, siehe LICENSE-supertonic.txt. Für diese App verkleinert (int8/fp16), Nutzungseinschränkungen der Lizenz gelten weiter.
+Spracherkennung: whisper-ro (readerbench), ONNX von Gntz/whisper-ro-onnx, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Der Encoder wurde für kürzere Eingaben angepasst.
+Laufzeit: ONNX Runtime Web (Microsoft), MIT.
