@@ -28,7 +28,7 @@ export function Calls({ onClose }) {
   const tabs = <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={!ai} onClick={() => setAi(false)}>Offline</button><button type="button" role="tab" aria-selected={ai} onClick={() => setAi(true)}>Mit KI</button></div>;
   return <div className="full calls"><Back to="Üben" onClick={onClose} /><h1>Telefonieren</h1>{tabs}
     {!ai ? <>
-      <p className="second">Feste Situationen mit wechselnden Sätzen. Nichts verlässt dein Handy.</p>
+      <p className="second">Feste Situationen mit wechselnden Sätzen. Nichts verlässt dein Handy, ausser du lässt einen Satz der Figur online übersetzen.</p>
       {!canListen() && <><Kit kit="ear" /><p className="muted small">Ohne das Ohr kannst du tippen</p></>}
       {GROUPS.map(([title, list]) => <section key={title}><h2 className="sec">{title}</h2>{list.map((c) => <Item key={c.id} icon={c.fight ? 'drama' : 'phone'} title={c.title} sub={c.de} onClick={() => setRoom(c)} end={st.calls[c.id] ? <small className="muted">{st.calls[c.id]} ×</small> : null} />)}</section>)}
     </> : !st.settings.aiCall ? <div className="panel">
