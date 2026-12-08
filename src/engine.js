@@ -1,6 +1,10 @@
 import { UNITS, ACCENT, WORDS } from './content.js';
 import { LINES, MISSIONS } from './content/goal.js';
 import { VOCAB } from './content/words.js';
+import { CURSE } from './content/curse.js';
+import { NATIVE } from './content/native.js';
+import { HIGH, IDIOMS } from './content/high.js';
+import { canMake, freshKeys, generated, learn, lessonSkill, ranking, remember, skillOf, weakest } from './skills.js';
 
 /* ---------- Datum: immer lokale Zeit, nie UTC ---------- */
 const pad = (n) => String(n).padStart(2, '0');
@@ -42,6 +46,7 @@ const S_HARD = ['dict', 'build', 'dict', 'speak']; // ab Linie 3: selber bilden 
 export const lineOf = (u) => Math.floor(UNITS.indexOf(u) / 6);
 export const lineUnits = (i) => UNITS.slice(i * 6, i * 6 + 6);
 const ALL_WORDS = Object.entries(VOCAB).flatMap(([unit, list]) => list.map((w) => ({ ...w, unit })));
+let looked = () => ({}); export const linkLooked = (fn) => { looked = fn; }; // der Speicher meldet sich hier an, sonst gäbe es einen Import-Kreis
 const wordByRo = Object.fromEntries(ALL_WORDS.map((w) => [w.ro, w]));
 
 // Schlüssel: "u1a:x:0" oder "u1a:s:2:build" oder "a1:s:0:speak" oder "w:3"
@@ -56,6 +61,24 @@ export function exercise(key) {
     const verb = w.ro.startsWith('a ') ? 2 : 0;
     return { ...base, type: 'gap', title: 'Wie heisst das auf Rumänisch?', de: w.de, ro: '___', hint: `${w.ro.slice(0, verb + 1)}…, ${w.ro.length - verb} Zeichen`, answer: w.ro };
   }
+  if (id === 'g') return generated(kind, i);
+  if (id === 'h') return high(key, kind, i, type);
+  if (id === 'd') return bigWord(key, kind, i);
+  if (id === 't') return sentence(key, kind, i);
+  if (id === 'f') { // Fluchkurs: "f:f1:3:mean"
+    const group = CURSE.find((c) => c.id === kind); const it = group?.i[i]; if (!it) return null;
+    const others = []; for (const x of shuffle(CURSE.flatMap((c) => (c === group ? [...c.i, ...c.i] : c.i)))) if (others.length < 3 && ![it, ...others].some((y) => y[1] === x[1] || y[0] === x[0])) others.push(x); const back = type === 'say';
+    return { key, type: 'pick', curse: true, title: back ? 'Was sagst du?' : 'Was heisst das?', de: it[1], ro: back ? '' : it[0], answer: it[back ? 0 : 1], options: shuffle([it, ...others]).map((x) => x[back ? 0 : 1]), why: it[2], say: it[0] };
+  }
+  if (id === 'l') { // selbst nachgeschlagene Wörter, die Daten liegen im Spielstand
+    const all = looked(); const me = all[kind]; if (!me) return null;
+    const base = { key, vocab: true, why: '' };
+    if (i === 'type') return { ...base, type: 'gap', title: 'Wie heisst das auf Rumänisch?', de: me.de, ro: '___', hint: `${kind.slice(0, 1)}…, ${kind.length} Zeichen`, answer: kind };
+    const rest = [...Object.values(all).map((x) => x.de), ...shuffle(ALL_WORDS).slice(0, 4).map((x) => x.de)].filter((d) => d && d !== me.de);
+    return { ...base, type: 'pick', de: 'Was bedeutet das?', ro: kind, answer: me.de, options: shuffle([me.de, ...shuffle([...new Set(rest)]).slice(0, 3)]) };
+  }
+  const nat = NATIVE.find((n) => n.id === id);
+  if (nat) { const it = nat.say[i]; return it && { key, type: 'speak', ro: it[0], de: it[1], tip: it[2] }; }
   if (id === 'w') {
     const [word, std, de] = WORDS[kind];
     const wrong = shuffle(WORDS.filter((w) => w[0] !== word)).slice(0, 2).map((w) => w[2]);
@@ -85,8 +108,23 @@ export function exercise(key) {
   return ex;
 }
 
+// Der fertige rumänische Satz einer Aufgabe, zum Anhören und Nachschlagen
+export function spoken(x) {
+  if (x.type === 'err') { if (/[(]/.test(x.fix)) return ''; return x.ro.split(' ').map((w) => (clean(w) === clean(x.wrong) ? (/^\p{Lu}/u.test(w) ? x.fix[0].toUpperCase() + x.fix.slice(1) : x.fix) + (w.match(/[.,!?]+$/)?.[0] || '') : w)).join(' '); }
+  if (!['gap', 'pick'].includes(x.type)) return x.ro;
+  if (!x.ro.includes('___')) return x.ro;
+  const a = (x.answer || x.options[0]).split('|')[0];
+  return x.ro.replace('___', x.ro.startsWith('___') ? a[0].toUpperCase() + a.slice(1) : a);
+}
+
 export const isSpeak = (k) => k.endsWith(':speak');
-export function lessonKeys(l) {
+// Beim zweiten Mal kommt nicht dieselbe Lektion: ein Teil bekannt, der Rest neu gebaut, Satzaufgaben in anderer Form
+const extra = (st, l, n) => (st && canMake(lessonSkill(l.id)) ? freshKeys(st, lessonSkill(l.id), n) : []);
+export function lessonKeys(l, st) {
+  if (st?.stars[l.id]) {
+    const neu = extra(st, l, 6); const types = lineOf(l.unit) > 1 ? S_HARD : S_TYPES;
+    return shuffle([...neu, ...shuffle(l.x.map((_, i) => `${l.id}:x:${i}`)).slice(0, neu.length ? 3 : 8), ...shuffle(l.s.map((_, i) => `${l.id}:s:${i}:${types[Math.floor(Math.random() * 4)]}`)).slice(0, l.scene ? 8 : 4)]);
+  }
   const x = l.x.map((_, i) => `${l.id}:x:${i}`);
   const offset = LESSONS.findIndex((y) => y.id === l.id);
   const s = l.s.map((_, i) => `${l.id}:s:${i}:${(lineOf(l.unit) > 1 ? S_HARD : S_TYPES)[(i + offset) % 4]}`);
@@ -96,7 +134,7 @@ export function lessonKeys(l) {
   return out;
 }
 const typed = (list, n) => shuffle(list).slice(0, n).map((w) => `v:${w.ro}:type`);
-export const bossKeys = (u) => shuffle([...(lineOf(u) ? typed(VOCAB[u.id], 8) : []), ...u.lessons.flatMap((l) => [
+export const bossKeys = (u, st) => shuffle([...(st ? shuffle(u.lessons).flatMap((l) => extra(st, l, 1)) : []), ...(lineOf(u) ? typed(VOCAB[u.id], 8) : []), ...u.lessons.flatMap((l) => [
   ...shuffle(l.x.map((_, i) => `${l.id}:x:${i}`)).slice(0, 3),
   `${l.id}:s:${Math.floor(Math.random() * l.s.length)}:${Math.random() < 0.5 ? 'build' : 'dict'}`,
 ])]);
@@ -117,14 +155,15 @@ export function placementUnit(results) { // erste Einheit mit mehr als einem Feh
   }
   return 6;
 }
-export function practiceKeys(kind, lessons) {
+export function practiceKeys(kind, lessons, st) {
   const pool = lessons.length ? lessons : LESSONS.slice(0, 3);
   const s = (types) => shuffle(pool.flatMap((l) => l.s.map((_, i) => `${l.id}:s:${i}:${types[Math.floor(Math.random() * types.length)]}`)));
   const x = shuffle(pool.flatMap((l) => l.x.map((_, i) => `${l.id}:x:${i}`)));
   if (kind === 'listen') return s(['listen', 'dict']).slice(0, 10);
   if (kind === 'speak') return s(['speak']).slice(0, 8);
-  if (kind === 'blitz') return x.filter((k) => exercise(k).type !== 'gap').slice(0, 40);
-  return x.slice(0, 12);
+  const neu = (n) => { const ls = pool.filter((l) => st && canMake(lessonSkill(l.id))); return ls.length ? shuffle(Array.from({ length: n }, () => ls[Math.floor(Math.random() * ls.length)]).flatMap((l) => extra(st, l, 1))) : []; };
+  if (kind === 'blitz') return shuffle([...neu(60), ...x.slice(0, 30)].filter((k) => exercise(k).type !== 'gap')).slice(0, 40);
+  const g = [...new Set(neu(9))]; return shuffle([...g, ...x.slice(0, 12 - g.length)]);
 }
 
 export function grade(ex, v) {
@@ -156,7 +195,8 @@ export const fresh = () => ({
   stars: {}, bosses: {}, open: 0, mistakes: {}, counts: {}, quests: {}, league: 0, week: weekKey(), weekXp: 0, leagueNews: null,
   outfits: [], outfit: null, boostUntil: 0, badges: {}, texts: [],
   words: {}, rev: {}, missions: {}, final: null,
-  settings: { sound: true, audioOnly: false, mic: true, times: ['18:30'], inCalendar: '' },
+  skill: {}, seen: [], looked: {}, act: {}, said: [], calls: {}, pairs: {}, more: {}, sent: {}, pos: null, high: {}, levels: 1, chest: '', decor: [], paint: null, paints: [], cups: {},
+  settings: { sound: true, audioOnly: false, mic: true, times: ['18:30'], inCalendar: '', phoneVoice: false, aiCall: false },
 });
 
 export const LEAGUES = ['Holz', 'Bronze', 'Silber', 'Gold', 'Bernstein', 'Voroneț-Blau'];
@@ -176,8 +216,22 @@ export function leagueTable(st, now = new Date()) {
 export const QUESTS = {
   xp: ['Sammle 40 XP', 40], lessons: ['Schliesse 2 Lektionen ab', 2], speak: ['Sprich 5 Sätze nach', 5],
   fixed: ['Korrigiere 3 alte Fehler', 3], perfect: ['Schaffe 1 Runde ohne Fehler', 1], combo: ['Schaffe eine 8er-Serie', 8],
-  listen: ['Löse 5 Höraufgaben', 5], read: ['Lies 1 Text mit Quiz', 1],
+  listen: ['Löse 5 Höraufgaben', 5], calls: ['Führe 1 Telefonat', 1], fresh: ['Löse 10 nie gesehene Aufgaben', 10], pairs: ['Erkenne 8 Laute im Hörtest', 8], read: ['Lies 1 Text mit Quiz', 1],
 };
+// Belohnungen: Tagestruhe nach allen drei Quests, Wochenziele, Levelaufstieg
+export const WEEK_GOALS = [[100, 20], [250, 40], [500, 80], [900, 150]];
+export const weekGot = (st) => (st.cups.week === st.week ? st.cups.got : []);
+export function takeWeek(st, i) { const got = weekGot(st); if (got.includes(i) || st.weekXp < WEEK_GOALS[i][0]) return 0; st.cups = { week: st.week, got: [...got, i] }; st.honey += WEEK_GOALS[i][1]; return WEEK_GOALS[i][1]; }
+export const chestReady = (st, day = dayKey()) => st.chest !== day && questIds(day).every((id) => (today(st, day).n[id] || 0) >= QUESTS[id][1]);
+export function openChest(st, now = new Date(), rnd = Math.random) {
+  const day = dayKey(now); if (!chestReady(st, day)) return null; st.chest = day; bump(st, 'chests', 1, day);
+  const honey = 30 + Math.floor(rnd() * 8) * 10; st.honey += honey; const luck = rnd();
+  if (luck < 0.15 && st.freezes < 2) { st.freezes += 1; return { honey, more: 'Serienschutz' }; }
+  if (luck < 0.45) { st.boostUntil = Math.max(st.boostUntil, +now) + 9e5; return { honey, more: 'Doppelte XP für 15 Minuten' }; }
+  return { honey };
+}
+export const levelGift = (st) => { let n = 0; for (let l = st.levels + 1; l <= level(st.xp).n; l++) n += l % 5 ? 20 : 100; return n; };
+export function takeLevels(st) { const n = levelGift(st); st.levels = Math.max(st.levels, level(st.xp).n); st.honey += n; return n; }
 export const questIds = (day) => shuffle(Object.keys(QUESTS), seeded('q' + day)).slice(0, 3);
 export const today = (st, day = dayKey()) => st.quests.day === day ? st.quests : { day, n: {}, claimed: [] };
 export const dueMistakes = (st, day = dayKey()) => Object.keys(st.mistakes).filter((k) => st.mistakes[k].due <= day && exercise(k));
@@ -195,7 +249,8 @@ export function rollover(st, now = new Date()) {
   const from = st.league;
   if (played && rank <= 5) st.league = Math.min(LEAGUES.length - 1, st.league + 1);
   else if (rank > 12) st.league = Math.max(0, st.league - 1);
-  st.leagueNews = played ? { rank, from, to: st.league } : null;
+  const honey = played ? [150, 100, 70, 40, 40][rank - 1] || 0 : 0; st.honey += honey; if (played && rank <= 3) bump(st, 'podium', 1, dayKey(now));
+  st.leagueNews = played ? { rank, from, to: st.league, honey } : null;
   st.week = wk; st.weekXp = 0;
 }
 
@@ -221,7 +276,18 @@ export function bump(st, id, n, day = dayKey()) {
 }
 
 const BOX = [0, 1, 3, 7];
-export function trackAnswer(st, ex, ok, day = dayKey()) {
+export function trackAnswer(st, ex, ok, day = dayKey(), { hinted = false, marks = false } = {}) {
+  const [src, id] = ex.key.split(':');
+  learn(st, ex.curse ? null : skillOf(ex), ok, day, hinted);
+  if (ex.type === 'gap' && ok && /[ăâîșț]/.test(ex.answer)) learn(st, 'dia', !marks, day);
+  if (src === 'g') { remember(st, ex); if (ok) bump(st, 'fresh', 1, day); return; }
+  if (src === 'h' || src === 'd' || src === 't') { trackLong(st, src, ex.key, ok && !hinted, day); if (ok) bump(st, 'fresh', 1, day); return; }
+  if (src === 'f') { if (ok) bump(st, 'curse', 1, day); return; }
+  if (src === 'l') {
+    const l = st.looked[id]; if (!l) return;
+    if (!ok) st.looked[id] = { ...l, b: Math.max(0, l.b - 2), due: day }; else if (l.due <= day) { const b = Math.min(WORD_DAYS.length - 1, l.b + 1); st.looked[id] = { ...l, b, due: addDays(day, WORD_DAYS[b]) }; }
+    return;
+  }
   if (ex.vocab) { trackWord(st, ex.key.split(':')[1], ok, day); return; }
   const m = st.mistakes[ex.key];
   if (ok) {
@@ -254,8 +320,102 @@ export function wordKeys(st, unitId, day = dayKey()) {
   if (!use.length && unitId) use = shuffle(list);
   return use.slice(0, 12).map((w) => { const b = st.words[w.ro]?.b || 0; return `v:${w.ro}:${b === 0 ? 'pick' : b === 2 && w.pl ? 'pl' : 'type'}`; });
 }
+/* ---------- Persönliches Training ---------- */
+const mineOf = (st) => Object.entries(st.looked).filter(([, l]) => l.de && !l.de.startsWith('englisch') && (l.keep || l.n > 1));
+export const dueMine = (st, day = dayKey()) => mineOf(st).filter(([, l]) => l.due <= day).map(([w]) => w);
+export const mineKeys = (st, day = dayKey()) => { const due = shuffle(dueMine(st, day)); return (due.length ? due : shuffle(mineOf(st).map(([w]) => w))).slice(0, 12).map((w) => `l:${w}:${st.looked[w].b > 0 ? 'type' : 'pick'}`); };
+// Neue, nie gesehene Aufgaben zu den grössten Schwächen, dazu ein paar alte Fehler und eigene Wörter, gut gemischt
+export function coachKeys(st, only, day = dayKey()) {
+  if (only) return freshKeys(st, only, 12);
+  const weak = weakest(st, day); const ids = weak.length ? weak.map((w) => w.id) : ['art', 'pres', 'perf'];
+  const share = [[12], [7, 5], [5, 4, 3]][ids.length - 1]; const old = shuffle(dueMistakes(st, day)).slice(0, 2); const own = dueMine(st, day).slice(0, 2).map((w) => `l:${w}:${st.looked[w].b > 0 ? 'type' : 'pick'}`);
+  const mix = shuffle([...ids.flatMap((id, i) => freshKeys(st, id, share[i])), ...old, ...own]);
+  // nicht zweimal dasselbe Thema hintereinander, wenn es sich vermeiden lässt
+  const out = []; const topic = (k) => k.split(':').slice(0, 2).join(':');
+  while (mix.length) { const i = Math.max(0, mix.findIndex((k) => !out.length || topic(k) !== topic(out.at(-1)))); out.push(...mix.splice(i, 1)); }
+  return out;
+}
+export { ranking };
+// Ausgleich nach vier Arten zu lernen: verstehen, benutzen, Regeln und Wörter, Tempo
+export const STRANDS = [['in', 'Verstehen', 'Hören und Lesen'], ['out', 'Benutzen', 'Sprechen und Schreiben'], ['form', 'Genau hinschauen', 'Regeln, Wörter, Laute'], ['flow', 'Flüssig werden', 'Bekanntes schneller']];
+export function act(st, strand, min, day = dayKey()) { const d = st.act[day] || {}; st.act[day] = { ...d, [strand]: Math.round(((d[strand] || 0) + min) * 10) / 10 }; const k = Object.keys(st.act).sort(); while (k.length > 60) delete st.act[k.shift()]; }
+export const strandWeek = (st, day = dayKey()) => { const sum = { in: 0, out: 0, form: 0, flow: 0 }; for (let i = 0; i < 7; i++) for (const [k, v] of Object.entries(st.act[addDays(day, -i)] || {})) sum[k] += v; return sum; };
+
 // Anteil 0 bis 1: jede gefestigte Stufe zählt
 export const wordShare = (st, unitId) => VOCAB[unitId].reduce((n, w) => n + Math.min(SOLID, st.words[w.ro]?.b || 0), 0) / (VOCAB[unitId].length * SOLID);
+
+/* ---------- Offene Strecke: tausende Wörter und Sätze nach der Häufigkeit, nie zu Ende ---------- */
+let big = { words: [], sents: [] }; let wordAt = new Map(); let sentAt = new Map();
+export const linkMore = (d) => { big = d; wordAt = new Map(d.words.map((w, i) => [w[0], i])); sentAt = new Map(d.sents.map((s, i) => [s[0], i])); };
+export const bigCount = () => ({ words: big.words.length, sents: big.sents.length });
+const near = (list, i, n, ok) => { const out = []; const at = Math.max(0, i - 40); for (const j of [...shuffle(Array.from({ length: 80 }, (_, k) => at + k)), ...shuffle(list.map((_, k) => k))]) { const x = list[j]; if (out.length >= n) break; if (x && j !== i && ok(x) && !out.some((y) => y[0] === x[0] || y[1] + y[2] === x[1] + x[2])) out.push(x); } return out; };
+function bigWord(key, w, mode) {
+  const i = wordAt.get(w); if (i === undefined) return null; const [, p, de, , pl] = big.words[i]; const ro = p === 'v' ? `a ${w}` : w;
+  const base = { key, vocab: true, say: ro, why: pl && mode !== 'pl' ? `Mehrzahl: ${pl}` : '' };
+  if (mode === 'pl' && pl) return { ...base, say: pl, type: 'gap', title: 'Wie heisst die Mehrzahl?', de: `${w} (${de})`, ro: '___', hint: 'Mehrzahl ohne Artikel', answer: pl };
+  const firsts = new Set(de.split(', ')); const o = near(big.words, i, 3, (x) => x[1] === p && !x[2].split(', ').some((d) => firsts.has(d)));
+  if (mode === 'type') return { ...base, type: 'gap', title: 'Wie heisst das auf Rumänisch?', de: `${de} (${w[0]}…)`, ro: '___', hint: `${w.slice(0, 2)}…, ${w.length} Zeichen`, answer: ro };
+  if (mode === 'back') return { ...base, ro: '', curse: false, type: 'pick', title: 'Wie heisst das auf Rumänisch?', de, answer: ro, options: shuffle([ro, ...o.map((x) => (p === 'v' ? `a ${x[0]}` : x[0]))]) };
+  return { ...base, type: 'pick', de: 'Was bedeutet das?', ro, answer: de, options: shuffle([de, ...new Set(o.map((x) => x[2]))]) };
+}
+function sentence(key, ro, mode) {
+  const i = sentAt.get(ro); if (i === undefined) return null; const de = big.sents[i][1]; const right = tokens(ro);
+  if (mode === 'listen') return { key, type: 'listen', ro, de, options: shuffle([de, ...near(big.sents, i, 2, (x) => x[1] !== de).map((x) => x[1])]) };
+  if (mode === 'gap') { // das längste Wort fehlt
+    const w = right.filter((x) => !x.includes('-')).sort((a, b) => b.length - a.length)[0]; const m = w && ro.match(new RegExp(`(?<![\\p{L}-])${w}(?![\\p{L}-])`, 'iu'));
+    if (m) return { key, type: 'gap', ro: ro.slice(0, m.index) + '___' + ro.slice(m.index + w.length), de, hint: `${w[0]}…, ${w.length} Buchstaben`, answer: m[0], why: '' };
+  }
+  const more = [...new Set(near(big.sents, i, 4, () => true).flatMap((x) => tokens(x[0])))].filter((x) => !right.includes(x));
+  return { key, type: mode === 'dict' ? 'dict' : 'build', ro, de, bank: shuffle([...right, ...shuffle(more).slice(0, 3)]) };
+}
+function high(key, group, i, mode) {
+  if (group === 'idi') {
+    const it = IDIOMS[i]; if (!it) return null; const back = mode === 'say'; const o = shuffle(IDIOMS.filter((x) => x !== it)).slice(0, 3);
+    return { key, type: 'pick', title: back ? 'Welche Redewendung passt?' : 'Was heisst das wirklich?', de: it[1], ro: back ? '' : it[0], answer: it[back ? 0 : 1], options: shuffle([it, ...o].map((x) => x[back ? 0 : 1])), why: `Wörtlich: ${it[2]}`, say: it[0] };
+  }
+  const r = HIGH[group]?.pick[i]; return r ? { key, type: 'pick', ro: r[0], de: r[1], answer: r[2], options: shuffle(r.slice(2, 5)), why: r[5] } : null;
+}
+const step = (o, ok, day, first = 1) => { const b = ok ? Math.min(WORD_DAYS.length - 1, o ? (o.due <= day ? o.b + 1 : o.b) : first) : Math.max(0, (o?.b || 0) - 2); return ok && o && o.due > day ? o : { b, due: ok ? addDays(day, WORD_DAYS[b]) : day }; };
+function trackLong(st, src, key, ok, day) {
+  const [, a, b] = key.split(':');
+  if (src === 'd') st.more[a] = step(st.more[a], ok, day, 2); // gleich beim ersten Mal gewusst: zwei Stufen weiter
+  else if (src === 'h') st.high[`${a}:${b}`] = step(st.high[`${a}:${b}`], ok, day);
+  else { const i = sentAt.get(a); if (ok) st.sent[i36(a)] = 1; else st.sent[i36(a)] = addDays(day, 2); if (i !== undefined) st.pos = Math.min(big.sents.length, Math.max(0, startPos(st) + (ok ? 8 : -16))); }
+}
+const i36 = (t) => { let h = 5381; for (const c of t) h = (Math.imul(h, 33) ^ c.charCodeAt(0)) >>> 0; return h.toString(36); };
+const startPos = (st) => st.pos ?? Math.round((st.open / UNITS.length) * big.sents.length * 0.6);
+const S_MODES = ['build', 'gap', 'listen', 'dict', 'build', 'gap'];
+export function sentKeys(st, n, day = dayKey()) {
+  const at = startPos(st); const left = big.sents.map((s, i) => [s[0], i, st.sent[i36(s[0])]]).filter((x) => x[2] !== 1);
+  const due = shuffle(left.filter((x) => x[2] && x[2] <= day)).slice(0, Math.ceil(n / 3));
+  const neu = shuffle(left.filter((x) => !x[2]).sort((a, b) => Math.abs(a[1] - at) - Math.abs(b[1] - at)).slice(0, 120)).slice(0, n - due.length);
+  return [...due, ...neu].map(([ro], k) => `t:${ro}:${S_MODES[(k + Math.floor(Math.random() * 6)) % 6]}`);
+}
+export const dueMore = (st, day = dayKey()) => Object.keys(st.more).filter((w) => st.more[w].due <= day && wordAt.has(w));
+export function moreKeys(st, n, day = dayKey()) {
+  const mode = (w) => { const b = st.more[w]?.b || 0; const pl = big.words[wordAt.get(w)][4]; return b === 0 ? 'pick' : b === 1 ? 'back' : b === 3 && pl ? 'pl' : 'type'; };
+  const due = shuffle(dueMore(st, day)).slice(0, Math.ceil(n * 0.6));
+  const neu = shuffle(big.words.filter((w) => !st.more[w[0]]).slice(0, 30)).slice(0, n - due.length).map((w) => w[0]);
+  return [...due, ...neu].map((w) => `d:${w}:${mode(w)}`);
+}
+const HIGH_ALL = [...Object.entries(HIGH).flatMap(([g, x]) => x.pick.map((_, i) => `${g}:${i}`)), ...IDIOMS.map((_, i) => `idi:${i}`)];
+export function highKeys(st, n, day = dayKey()) {
+  const due = shuffle(HIGH_ALL.filter((k) => st.high[k]?.due <= day)).slice(0, Math.ceil(n / 2)); const neu = shuffle(HIGH_ALL.filter((k) => !st.high[k])).slice(0, n - due.length);
+  return [...due, ...neu].map((k) => `h:${k}${k.startsWith('idi') ? (Math.random() < 0.5 ? ':mean' : ':say') : ''}`);
+}
+// Eine Runde: Wörter, ganze Sätze, frisch gebaute Grammatik, ab Linie 2 auch Feinschliff
+export function openKeys(st) {
+  const fine = st.open >= 6 || Object.keys(st.high).length > 0 ? 3 : 0; const g = ['pres', 'perf', 'plural', 'art', 'gen', 'adj', 'sj', 'cond', 'refl', 'dat', 'pron', 'al', 'dem', 'impf'].filter(canMake);
+  return shuffle([...moreKeys(st, 6), ...sentKeys(st, 6), ...shuffle(g).slice(0, 3).flatMap((id) => freshKeys(st, id, 1)), ...highKeys(st, fine)]);
+}
+const solidIn = (o) => Object.values(o).filter((x) => x.b >= SOLID).length;
+// Grobe Einschätzung nach Wörtern, Grammatik, Sätzen und Feinschliff. Kein Zertifikat.
+export const STAGES = [['A2', 'Überleben', 250, 4, 100, 0], ['B1', 'Alltag', 700, 10, 400, 0], ['B2', 'Mitreden', 1700, 16, 1200, 40], ['C1', 'Sicher in fast allem', 3200, 20, 2800, 120], ['C2', 'Fast wie von dort', 4500, 22, 5000, 170]];
+export function stage(st, day = dayKey()) {
+  const have = [solidWords(st, day) + solidIn(st.more), Object.entries(st.skill).filter(([id, s]) => s.n >= 12 && s.p >= 0.85 && id !== 'vocab').length, Object.values(st.sent).filter((x) => x === 1).length, solidIn(st.high)];
+  const i = STAGES.findIndex((s) => have.some((h, k) => h < s[k + 2])); const at = i < 0 ? STAGES.length : i; const next = STAGES[Math.min(at, STAGES.length - 1)];
+  return { at, now: at ? STAGES[at - 1] : null, next: i < 0 ? null : next, parts: [['Wörter, die sitzen', 2], ['Grammatikthemen, die sitzen', 3], ['Ganze Sätze gelöst', 4], ['Feinschliff, der sitzt', 5]].map(([name, k]) => ({ name, n: Math.min(have[k - 2], next[k]), of: next[k] })).filter((p) => p.of) };
+}
 
 /* ---------- Auffrischen: Fenster gehen aus, wenn eine Lektion zu lange her ist ---------- */
 const REV_DAYS = [3, 7, 14, 30, 60, 120];
@@ -267,7 +427,7 @@ function refresh(st, id, ok, day) {
   else if (!r || r.due <= day) { const n = r ? Math.min(REV_DAYS.length - 1, r.n + 1) : 0; st.rev[id] = { n, due: addDays(day, REV_DAYS[n]) }; }
 }
 export const reviewKeys = (st, day = dayKey()) => dimLessons(st, day).sort((a, b) => (st.rev[a.id].due < st.rev[b.id].due ? -1 : 1)).slice(0, 3)
-  .flatMap((l) => [...shuffle(l.x.map((_, i) => `${l.id}:x:${i}`)).slice(0, 3), `${l.id}:s:${Math.floor(Math.random() * l.s.length)}:build`]);
+  .flatMap((l) => [...extra(st, l, 2), ...shuffle(l.x.map((_, i) => `${l.id}:x:${i}`)).slice(0, 3), `${l.id}:s:${Math.floor(Math.random() * l.s.length)}:build`]);
 
 /* ---------- Das Ziel ---------- */
 export function goal(st, day = dayKey()) {
@@ -309,6 +469,14 @@ export const BADGES = [
   ['w500', 'Wandelndes Wörterbuch', '500 Wörter sitzen', (s) => solidWords(s) >= 500],
   ['m1', 'Mut gefasst', 'Erste Mutprobe gemacht', (s) => Object.keys(s.missions).length > 0],
   ['m12', 'Unter Leuten', '12 Mutproben gemacht', (s) => Object.keys(s.missions).length >= 12],
+  ['call', 'Alo?', 'Erstes Telefonat geführt', (s) => s.counts.calls >= 1],
+  ['call25', 'Dauerbesetzt', '25 Telefonate geführt', (s) => s.counts.calls >= 25],
+  ['curse', 'Grosse Klappe', '40 Flüche erkannt', (s) => s.counts.curse >= 40],
+  ['pairs', 'Goldohr', '200 Laute im Hörtest erkannt', (s) => s.counts.pairs >= 200],
+  ['fresh', 'Nie dasselbe', '500 neue Aufgaben gelöst', (s) => s.counts.fresh >= 500],
+  ['fresh5', 'Endlos', '5000 neue Aufgaben gelöst', (s) => s.counts.fresh >= 5000],
+  ['podium', 'Treppchen', 'Eine Woche in den Top 3', (s) => s.counts.podium >= 1],
+  ['chest', 'Schatzsucher', '10 Tagestruhen geöffnet', (s) => s.counts.chests >= 10],
   ['final', 'De-al casei', 'Abschlussprüfung bestanden', (s) => !!s.final],
 ];
 export const newBadges = (st) => BADGES.filter((b) => !st.badges[b[0]] && b[3](st)).map((b) => { st.badges[b[0]] = dayKey(); st.honey += 20; return b; });
@@ -324,7 +492,7 @@ export function finish(st, { kind, id, right, total, combo, results = [] }, now 
   if (acc === 1 && total >= 5) bump(st, 'perfect', 1, day);
   let honey = 0;
   if (kind === 'lesson') { bump(st, 'lessons', 1, day); honey = st.stars[id] ? 2 : 10; st.stars[id] = Math.max(st.stars[id] || 0, starsFor(acc)); refresh(st, id, acc >= 0.8, day); }
-  if (kind === 'review') for (const l of new Set(results.map((r) => r.key.split(':')[0]))) { const rs = results.filter((r) => r.key.startsWith(`${l}:`)); refresh(st, l, rs.filter((r) => r.ok).length / rs.length >= 0.75, day); }
+  if (kind === 'review') for (const l of new Set(results.map((r) => r.key.split(':')[0]).filter((x) => lessonById[x]))) { const rs = results.filter((r) => r.key.startsWith(`${l}:`)); refresh(st, l, rs.filter((r) => r.ok).length / rs.length >= 0.75, day); }
   if (kind === 'final' && won && total) { honey = 200; st.final = day; }
   if (kind === 'boss' && won) { honey = st.bosses[id] ? 5 : 30; st.bosses[id] = true; st.open = Math.max(st.open, Math.min(UNITS.length - 1, UNITS.findIndex((u) => u.id === id) + 1)); }
   st.honey += honey;

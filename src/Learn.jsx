@@ -22,13 +22,13 @@ export default function Learn({ start }) {
   const words = (u) => start({ kind: 'words', title: `Wortschatz ${u.skill}`, keys: E.wordKeys(st, u.id) });
   return (
     <div className="screen">
-      <Scene lit={lit} outfit={st.outfit} />
+      <Scene lit={lit} outfit={st.outfit} decor={st.decor} paint={st.paint} />
       <section className="next">
         <p className="muted">{lit} von {UNITS.length} Fenstern leuchten · {rounds >= aim ? 'Tagesziel erreicht' : `heute ${rounds} von ${aim} ${aim === 1 ? 'Runde' : 'Runden'}`}</p>
         <h1>{current ? <>Nächster Halt <span lang="ro">{current.unit.stop}</span></> : st.final ? 'Am Ziel' : exam ? 'Bereit für die Abschlussprüfung' : 'Fast am Ziel'}</h1>
         {current && <><p className="second">{current.title}</p><Btn className="wide" onClick={() => setOpen({ l: current, ok: true })}>Einsteigen</Btn></>}
         {exam && <><p className="second">40 Aufgaben aus allen Linien, 90 % müssen stimmen</p><Btn className="wide" onClick={() => start({ kind: 'final', title: 'Abschlussprüfung', keys: E.finalKeys() })}>Prüfung starten</Btn></>}
-        {!current && !exam && <p className="second">{st.final ? 'Frisch ab und zu auf, dann bleibt es so' : 'Was noch fehlt, steht im Depot unter Profil'}</p>}
+        {!current && !exam && <><p className="second">Auf der offenen Strecke kommt immer Neues</p><Btn className="wide" onClick={() => start({ kind: 'practice', title: 'Offene Strecke', keys: E.openKeys(st) })}>Weiterfahren</Btn></>}
       </section>
       <div className="lines">
         <div className="tabs" role="tablist" aria-label="Linien">{LINES.map((l, i) => <button type="button" role="tab" key={l.title} aria-selected={i === line} aria-label={`Linie ${i + 1}, ${l.title}`} onClick={() => setPicked(i)}>Linie {i + 1}</button>)}</div>
@@ -64,7 +64,7 @@ export default function Learn({ start }) {
               <Bear mood="think" size={104} outfit={st.outfit} />
               <h2>Billettkontrolle <span lang="ro">{open.u.stop}</span></h2>
               <p className="second">{E.lineOf(open.u) ? 20 : 12} Aufgaben, {Math.round(E.passMark('boss', open.u.id) * 100)} % müssen stimmen. Bestehst du, geht im Palast ein Licht an, und die nächste Station ist offen. Du kannst so auch vorausfahren.</p>
-              <Btn className="wide" onClick={() => start({ kind: 'boss', id: open.u.id, title: open.u.de, keys: E.bossKeys(open.u) })}>Billett zeigen</Btn>
+              <Btn className="wide" onClick={() => start({ kind: 'boss', id: open.u.id, title: open.u.de, keys: E.bossKeys(open.u, st) })}>Billett zeigen</Btn>
             </> : open.m ? <>
               <Bear size={104} outfit={st.outfit} />
               <h2>Mutprobe</h2><p>{MISSIONS[open.m.id]}</p>
@@ -81,7 +81,7 @@ export default function Learn({ start }) {
               </>}
               {open.l.scene && <ul className="phrases">{open.l.s.map(([ro, de]) => <li key={ro}><b lang="ro">{ro}</b><span className="second">{de}</span></li>)}</ul>}
               {open.ok
-                ? <Btn className="wide" onClick={() => start({ kind: 'lesson', id: open.l.id, title: open.l.title, keys: E.lessonKeys(open.l) })}>{st.stars[open.l.id] ? 'Nochmal üben' : 'Starten'}</Btn>
+                ? <Btn className="wide" onClick={() => start({ kind: 'lesson', id: open.l.id, title: open.l.title, keys: E.lessonKeys(open.l, st) })}>{st.stars[open.l.id] ? 'Nochmal üben' : 'Starten'}</Btn>
                 : <p className="tip"><Icon n="lock" /><span>Mach zuerst die Lektion davor oder besteh eine Billettkontrolle</span></p>}
             </>}
             <Btn kind="ghost" className="wide" onClick={() => setOpen(null)}>Schliessen</Btn>

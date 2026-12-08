@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { fresh, rollover } from './engine.js';
+import { fresh, linkLooked, linkMore, rollover } from './engine.js';
 
 const KEY = 'ursului:state';
 const API = 'ursului:apikey';
@@ -12,6 +12,8 @@ try { state = merge(JSON.parse(read(KEY) || '{}')); } catch { state = fresh(); }
 const subs = new Set();
 
 export const get = () => state;
+linkLooked(() => state.looked);
+if (typeof window !== 'undefined') fetch('./dict/more.json').then((r) => r.json()).then((d) => { linkMore(d); subs.forEach((f) => f()); }).catch(() => {});
 export function update(fn) {
   const next = structuredClone(state);
   const out = fn(next);

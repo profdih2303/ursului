@@ -87,7 +87,7 @@ test('Fenster gehen aus und kommen durch Auffrischen zurück', () => {
   const s = E.fresh(); const d = (n) => new Date(2026, 11, n, 12);
   E.finish(s, { kind: 'lesson', id: 'u1a', right: 9, total: 9, combo: 9 }, d(1));
   assert.ok(!E.isDim(s, 'u1a', '2026-12-03')); assert.ok(E.isDim(s, 'u1a', '2026-12-04'));
-  const keys = E.reviewKeys(s, '2026-12-04'); assert.equal(keys.length, 4);
+  const keys = E.reviewKeys(s, '2026-12-04'); assert.equal(keys.filter((k) => k.startsWith('u1a')).length, 4);
   E.finish(s, { kind: 'review', right: 4, total: 4, combo: 4, results: keys.map((key) => ({ key, ok: true })) }, d(4));
   assert.ok(!E.isDim(s, 'u1a', '2026-12-10')); assert.ok(E.isDim(s, 'u1a', '2026-12-11'));
 });

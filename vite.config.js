@@ -13,7 +13,7 @@ function offline() {
     configResolved(c) { out = path.resolve(c.root, c.build.outDir); },
     closeBundle() {
       const files = fs.readdirSync(out, { recursive: true, withFileTypes: true })
-        .filter((f) => f.isFile() && f.name !== 'sw.js')
+        .filter((f) => f.isFile() && f.name !== 'sw.js' && !/\.(bin|wasm)$/.test(f.name))
         .map((f) => path.relative(out, path.join(f.parentPath, f.name)).replaceAll('\\', '/'));
       const hash = createHash('sha256');
       files.forEach((f) => hash.update(f).update(fs.readFileSync(path.join(out, f))));
@@ -29,5 +29,7 @@ function offline() {
 export default defineConfig({
   base: './', // relative Pfade: läuft auch unter /repo-name/
   plugins: [react(), offline()],
+  worker: { format: 'es' },
   build: { target: 'safari16', chunkSizeWarningLimit: 900 },
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
 });

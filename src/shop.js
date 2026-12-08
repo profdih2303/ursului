@@ -1,0 +1,4 @@
+// Was es für Honig gibt: [name, preis, farbe]. Schlüssel nie ändern, sie stehen im Spielstand.
+export const OUTFITS = { caciula: ['Căciulă', 40], fular: ['Schal', 60], ochelari: ['Sonnenbrille', 90], papion: ['Fliege', 80], mustata: ['Schnauz', 110], pai: ['Strohhut', 130], bucatar: ['Kochmütze', 160], casti: ['Kopfhörer', 200], coroana: ['Krone', 250], ie: ['Ie, die Trachtenbluse', 320], dracula: ['Umhang', 450] };
+export const PAINTS = { rosu: ['Rot', 80, '#b5413c'], verde: ['Grün', 80, '#3f7d5a'], miere: ['Honig', 120, '#d99a2b'], visina: ['Weichsel', 120, '#7d2f4a'], noapte: ['Nacht', 180, '#23263a'], voronet: ['Voroneț', 300, '#2c6fb8'] };
+export const DECOR = { flori: ['Blumen', 50], banca: ['Bank', 90], steag: ['Fahne auf dem Turm', 120], pisica: ['Katze', 150], felinar: ['Laterne', 180], barza: ['Storch auf dem Dach', 240], lumini: ['Lichterkette', 300], brad: ['Tanne', 350], balon: ['Heissluftballon', 600] };
