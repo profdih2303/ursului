@@ -29,8 +29,8 @@ export function sentences(text) {
 }
 
 /* ---------- Wort im Satz ---------- */
-const toks = (t) => t.toLowerCase().replace(/\([^)]*\)/g, ' ').match(/\p{L}+/gu) || [];
-const LITTLE = new Set(['sich', 'etwas', 'jemand', 'jemanden', 'jemandem', 'einen', 'eine', 'sein', 'werden', 'oder', 'und', 'der', 'die', 'das', 'ein', 'mit', 'von', 'zu', 'für', 'auf', 'in', 'an']);
+const toks = (t) => t.toLowerCase().replace(/[äöü]/g, (c) => ({ ä: 'a', ö: 'o', ü: 'u' })[c]).replace(/\([^)]*\)/g, ' ').match(/\p{L}+/gu) || [];
+const LITTLE = new Set(['sich', 'etwas', 'jemand', 'jemanden', 'jemandem', 'einen', 'eine', 'sein', 'werden', 'oder', 'und', 'der', 'die', 'das', 'ein', 'mit', 'von', 'zu', 'fur', 'auf', 'in', 'an']);
 const inside = (sense, de) => { const all = toks(sense); const main = all.filter((x) => !LITTLE.has(x)); const g = toks(de); return (main.length ? main : all).every((x) => (x.length < 4 ? g.includes(x) : g.some((y) => y.includes(x.slice(0, Math.max(4, x.length - 2)))))); };
 // Welche Bedeutung aus dem Wörterbuch kommt in der Übersetzung des Satzes vor?
 export const fitting = (senses, de) => (de && senses.find((s) => toks(s).length && inside(s, de))) || null;
