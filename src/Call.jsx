@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Btn, Icon } from './ui.jsx';
 import { SCENARIOS } from './content.js';
-import { CALLS, FIGHTS, HARD_ROLES, MORE_ROLES } from './content/calls.js';
+import { fits, CALLS, FIGHTS, HARD_ROLES, MORE_ROLES } from './content/calls.js';
 import * as E from './engine.js';
 import { getKey, update, useStore } from './store.js';
 import { canPlay, pcm16, record, say, sfx, stop } from './audio.js';
@@ -55,7 +55,7 @@ export function script(c) {
   return {
     first: () => [any(c.open), ask], help: () => c.steps[i].help,
     reply: (text) => {
-      const s = c.steps[i]; const t = E.plain(text).replace(/-/g, ' '); const hit = s.on.find((o) => o[0].test(t));
+      const s = c.steps[i]; const t = E.plain(text).replace(/-/g, ' '); const hit = s.on.find((o) => fits(o[0], t, c.fight));
       const back = hit ? any(hit.slice(1)) : s.any && t ? any(s.any) : null;
       if (!back) { miss++; return { lines: [any(c.back), ask], miss }; }
       miss = 0; i++;

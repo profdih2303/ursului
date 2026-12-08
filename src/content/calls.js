@@ -178,3 +178,11 @@ export const HARD_ROLES = [
   { id: 'h-examen', title: 'Mündliche Prüfung', role: 'un examinator de la universitate care cere definiții, exemple și nuanțe despre un articol de presă la alegerea candidatului', open: 'Poftiți. Rezumați-ne articolul în trei fraze, apoi îl discutăm.' },
   { id: 'h-reclamatie', title: 'Beschwerde bei der Airline', role: 'un reprezentant al unei companii aeriene care refuză politicos despăgubirea, cu formulări birocratice', open: 'Am analizat cererea. Din păcate, situația se încadrează la circumstanțe excepționale.' },
 ];
+
+// Passt eine Antwort? Kleine Wörter wie «un», «nu» oder «am» stecken in fast jedem Satz.
+// Sie zählen nur in kurzen Antworten oder ganz am Anfang, sonst käme man mit jedem Thema durch.
+const SMALL = { un: 0, o: 0, una: 0, am: 1, cred: 1, da: 2, nu: 2, bine: 2, bun: 2, buna: 1, hai: 2, merge: 1, sigur: 2, ok: 2, vreau: 1, fara: 2, doar: 2, normal: 2, perfect: 2, exact: 2, nimic: 2, gata: 2 };
+export function fits(re, t, loose) {
+  if (loose || t.split(' ').length <= 4) return re.test(t);
+  return [...t.matchAll(new RegExp(re.source, 'g'))].some((m) => !Object.hasOwn(SMALL, m[0]) || t.slice(0, m.index).split(' ').length <= SMALL[m[0]]);
+}
