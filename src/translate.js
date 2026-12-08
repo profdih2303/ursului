@@ -35,6 +35,25 @@ const inside = (sense, de) => { const all = toks(sense); const main = all.filter
 // Welche Bedeutung aus dem Wörterbuch kommt in der Übersetzung des Satzes vor?
 export const fitting = (senses, de) => (de && senses.find((s) => toks(s).length && inside(s, de))) || null;
 
+/* ---------- Nur die Wörter rundherum ---------- */
+const WEAK = new Set('a al ai ale cu de din la în pe și să că care se îi își o un sau dar ca prin spre sub către pentru este e der die das den dem des ein eine einen einem einer und oder von zu im in am an auf mit für bei aus zum zur als'.split(' '));
+// Höchstens side Wörter links und rechts von der Stelle at, nie über ein Satzzeichen hinaus, ohne lose Wörtchen am Rand
+export function around(text, at, side = 3) {
+  const all = [...text.matchAll(/\S+/g)]; let i = all.findIndex((m) => m.index + m[0].length > at); if (i < 0) i = 0; if (all.length <= side * 2 + 3) return text;
+  let a = i; let b = i; const stop = (w) => /[,;:.!?)–—]$/.test(w) && !/^(\p{Lu}|\d+)\.$/u.test(w);
+  while (a > 0 && i - a < side && !stop(all[a - 1][0]) && !/^[(–—]/.test(all[a][0])) a--;
+  while (b < all.length - 1 && b - i < side && !stop(all[b][0]) && !/^[(–—]/.test(all[b + 1][0])) b++;
+  while (b > i && b < all.length - 1 && WEAK.has(all[b][0].toLowerCase())) b--;
+  while (a < i && a > 0 && /^(al|a|ai|ale|und|și|oder|sau)$/i.test(all[a][0])) a++;
+  return text.slice(all[a].index, all[b].index + all[b][0].length).replace(/[,;:.]$/, '');
+}
+// Wo steht die Bedeutung im deutschen Satz?
+export function where(sense, de) {
+  const main = toks(sense).filter((x) => !LITTLE.has(x)); if (!main.length) return -1;
+  for (const m of de.matchAll(/\S+/g)) { const g = toks(m[0]); if (main.some((x) => (x.length < 4 ? g.includes(x) : g.some((y) => y.includes(x.slice(0, Math.max(4, x.length - 2))))))) return m.index; }
+  return -1;
+}
+
 // Übersetzt den Satz und sucht darin das Wort an der Stelle at, indem es einmal in Anführungszeichen mitgeschickt wird
 export async function inContext(sentence, at, word) {
   const marked = `${sentence.slice(0, at)}"${word}"${sentence.slice(at + word.length)}`;

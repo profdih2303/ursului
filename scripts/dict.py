@@ -41,9 +41,34 @@ by = collections.defaultdict(list)
 for i, (r, _) in enumerate(pairs):
     for w in set(re.findall(r'[^\W\d_]+', r.lower())): by[w].append(i)
 words = {}; forms = collections.defaultdict(set)
+# Eigennamen: form -> [art, deutsch]. v Vorname, n Nachname, sonst Ort. Nur Orte mit deutschem Namen gehen einem Wörterbuchwort vor (stark = 1).
+ART = [('river', 'Fluss'), ('village', 'Dorf'), ('commune', 'Gemeinde'), ('county', 'Kreis'), ('city', 'Stadt'), ('town', 'Stadt'), ('municipality', 'Stadt'), ('country', 'Land'), ('mountain', 'Gebirge'), ('locality', 'Ort'), ('region', 'Region')]
+PLACE = json.loads((ROOT / 'scripts/places.json').read_text(encoding='utf8'))
+names = {}
+def name(o):
+    w = fix(o['word']); gl = [s['glosses'][-1] for s in o['senses'] if s.get('glosses')]
+    if not gl or ' ' in w or len(w) < 3 or w.isupper() or not re.fullmatch(r"[^\W\d_][\w-]*", w) or re.search(r'[а-я]', w): return
+    t = ' '.join(gl); fs = {w} | {fix(f['form']) for f in o.get('forms', []) if re.fullmatch(r"[A-ZĂÂÎȘȚ][\w-]+", fix(f['form'])) and not {'table-tags', 'inflection-template', 'vocative', 'alternative', 'plural'} & set(f.get('tags', []))}
+    if w in PLACE: v = ['o', PLACE[w], 1]
+    elif 'given name' in t: v = ['v', '']
+    elif 'surname' in t: v = ['n', '']
+    else:
+        d = de.get((w, '?')); en = re.sub(r'\([^)]*\)', '', gl[0]).strip(' ;,.').lower(); e = en2de.get((en, '?'))
+        g = max(d, key=lambda x: pop[x]) if d else max(e, key=lambda x: pop[x]) if e else ''
+        if g and len(g) > 2: v = ['o', g, 1]
+        else:
+            k = next((y for x, y in ART if re.search(rf'\b{x}\b', gl[0])), '')
+            if not k: return
+            v = ['o', k]
+    rank = lambda x: (len(x) > 2, x[0] == 'v', x[0] == 'n')
+    for f in (fs if len(v) > 2 or v[0] == 'v' else {w}):
+        f = f.lower()
+        if f not in names or rank(v) > rank(names[f]): names[f] = v
 V = {('present', 'indicative'): 'pr', ('imperfect', 'indicative'): 'im', ('perfect', 'indicative'): 'ps', ('pluperfect', 'indicative'): 'mm'}
 for l in open(RAW / 'ro.jsonl', encoding='utf8'):
     o = json.loads(l); p = POS.get(o['pos']); w = fix(o['word'])
+    if o['pos'] == 'name': name(o)
+    if (w, p) == ('maria', 'v'): continue   # veraltet, gemeint ist immer der Name
     if not p or re.search(r'[а-я]', w): continue
     sen = [s for s in o['senses'] if 'form_of' not in s and 'alt_of' not in s and s.get('glosses') and not {'obsolete', 'archaic'} & set(s.get('tags', []))]
     if not sen or w.isupper() or re.search(r'simple perfect|pluperfect|^first-person|^third-person|^Paragogic', sen[0]['glosses'][-1]): continue
@@ -149,6 +174,9 @@ for f in OUT.glob('*-*.json'): f.unlink()   # more.json kommt aus more.py
 J = lambda n, o: (OUT / n).write_text(json.dumps(o, ensure_ascii=False, separators=(',', ':')), encoding='utf8')
 for c in S: J(f'w-{c}.json', S[c])
 for c in Fm: J(f'f-{c}.json', Fm[c])
+# "Germanii au venit" sind die Leute, nicht das Land: gibt es die Form als Wort, zählt der Name nur bei echten Vornamen und Städten
+for f in [f for f in names if f in forms and names[f] != ['n', ''] and f not in 'alina alin bob cezar florin ion ludovic matei sanda violeta damasc panama mercur hercule irod creta'.split()]: del names[f]
+J('names.json', names); print('Namen', len(names), collections.Counter(v[0] + str(len(v)) for v in names.values()))
 # Seltene Wörter, nur kurz: [wortart, bedeutung]. Gebeugte Formen findet dict.js über die Endung. Wird erst geladen, wenn oben nichts steht.
 R = collections.defaultdict(dict); have = {w for w, _ in keep}
 for (w, p), e in sorted(words.items(), key=lambda x: x[1].get('q', -1), reverse=True):

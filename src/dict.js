@@ -20,12 +20,17 @@ async function raw(form) {
   for (const h of hits) { const [lemma, p] = h.split('|'); const e = await entry(lemma, p); if (e) out.push(e); }
   return out;
 }
-// 57 000 seltene Wörter, nur mit Kurzbedeutung. Gebeugte Formen über die Endung: aeronautice, aeronautică, aeronautic
-const ENDS = ['', 'ă', 'e', 'u', 'a', 'i', 'ie', 'ea', 'ui', 'iune', 'or'];
+// 57 000 seltene Wörter, nur mit Kurzbedeutung. Gebeugte Formen nur über echte Endungen, sonst wird aus Dunărea eine Düne
+const ENDS = Object.entries({
+  '': 'ul ului ii i ilor uri urile urilor e ele elor a ei ă l lui le lor ua',
+  ă: 'a e ei i ii ele elor ile ilor', e: 'i ii ile ilor', ie: 'ia iei ii iile iilor', iune: 'iunea iuni iunii iunile iunilor', ea: 'eaua ele elei elele elelor', or: 'oare oarea oarei oarele oarelor', u: 'i ii ilor ie ia', os: 'oasă oase oasa oasei oasele oși oșii oșilor',
+  a: 'ează eze ez ezi ăm ați at ată ate ați ând ase aseră ară am au ai are area ării ările ărilor', i: 'ește ească esc ești im iți it ită ite iți ind ise iseră iră eam eau ea eai ire irea irii irile irilor',
+}).flatMap(([add, l]) => l.split(' ').map((cut) => [cut, add])).sort((a, b) => a[0].length - b[0].length);
+export const bases = (form) => [form, ...ENDS.filter(([cut]) => form.endsWith(cut) && form.length - cut.length >= 3).map(([cut, add]) => form.slice(0, form.length - cut.length) + add)];
 async function rare(form, exact) {
   const r = await load(`r-${shard(form)}`).catch(() => ({})); const get = (w) => { if (!Object.hasOwn(r, w)) return null; const [p, m] = r[w]; return m.startsWith('englisch: ') ? { w, p, en: m.slice(10).split('; '), rare: true } : { w, p, de: m.split(', '), q: 1, rare: true }; };
   if (exact) return get(form);
-  for (let n = 0; n <= 6 && form.length - n >= 4; n++) for (const e of n ? ENDS : ['']) { const x = get(form.slice(0, form.length - n) + e); if (x) return x; }
+  for (const b of bases(form)) { const x = get(b); if (x) return x; }
   return null;
 }
 export async function entry(lemma, p) {
@@ -33,8 +38,16 @@ export async function entry(lemma, p) {
   const e = p ? w[lemma].find((x) => x.p === p) : w[lemma][0];
   return e ? { w: lemma, ...e } : null;
 }
-// Ergebnis: { word, parts?, entries }
+// Eigennamen: { kind: v Vorname, n Nachname, o Ort, text, strong }
+export async function nameOf(word) {
+  const n = await load('names').catch(() => ({})); const f = normal(word); if (!Object.hasOwn(n, f)) return null;
+  const [kind, de, strong] = n[f]; return { kind, text: { v: 'Vorname', n: 'Nachname' }[kind] || de, strong: kind === 'v' || !!strong };
+}
+// Ergebnis: { word, parts?, entries, name? }
 export async function lookup(word) {
+  const [r, name] = await Promise.all([find(word), nameOf(word)]); return name ? { ...r, name } : r;
+}
+async function find(word) {
   const form = normal(word); const entries = await raw(form);
   if (!entries.length && !/[-' ]/.test(form)) { const r = await rare(form); return { word: form, entries: r ? [r] : [] }; }
   if (entries.length || !/[-']/.test(form)) return { word: form, entries };

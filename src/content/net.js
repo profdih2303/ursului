@@ -119,6 +119,9 @@ greșeală|syn:eroare|tun:greși,corecta|fam:greșit
 adevăr|syn:realitate|ant:minciună|fam:adevărat
 minciună|ant:adevăr|tun:minți|fam:mincinos
 bloc|syn:clădire|mit:scară,lift,apartament,vecin,interfon|tun:locui
+râu|syn:pârâu,fluviu|mit:apă,pod,mal,munte|tun:curge|note:Pârâu ist der Bach, râu ein normaler Fluss, fluviu ein grosser Strom, der ins Meer fliesst, wie die Donau.
+fluviu|syn:râu|mit:apă,mare,mal,pod|tun:curge|note:Pârâu ist der Bach, râu ein normaler Fluss, fluviu ein grosser Strom, der ins Meer fliesst, wie die Donau.
+pârâu|syn:râu|mit:apă,munte,pădure|tun:curge|note:Pârâu ist der Bach, râu ein normaler Fluss, fluviu ein grosser Strom, der ins Meer fliesst, wie die Donau.
 notă|mit:restaurant,școală,bacșiș|tun:cere,plăti|note:Im Restaurant die Rechnung, in der Schule die Note.
 `;
 export const NET = Object.fromEntries(raw.trim().split('\n').map((l) => {

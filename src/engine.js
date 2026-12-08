@@ -324,7 +324,9 @@ export function wordKeys(st, unitId, day = dayKey()) {
   return use.slice(0, 12).map((w) => { const x = st.words[w.ro]; const b = Math.max(x?.b || 0, times(x)); return `v:${w.ro}:${!times(x) ? 'pick' : b === 2 && w.pl ? 'pl' : 'type'}`; });
 }
 /* ---------- Persönliches Training ---------- */
-const mineOf = (st) => Object.entries(st.looked).filter(([, l]) => l.de && !l.de.startsWith('englisch') && (l.keep || l.n > 1));
+// Vornamen, die früher fälschlich als Wort gespeichert wurden, und die «Düne» aus Dunărea: nie abfragen
+const NAMES = new Set('maria alina sanda florin cezar ion bob ludovic ana mihai andrei elena ioana dună'.split(' ')); export const noWord = (w) => NAMES.has(w);
+const mineOf = (st) => Object.entries(st.looked).filter(([w, l]) => !noWord(w) && l.de && !l.de.startsWith('englisch') && (l.keep || l.n > 1));
 export const dueMine = (st, day = dayKey()) => mineOf(st).filter(([, l]) => l.due <= day).map(([w]) => w);
 export const mineKeys = (st, day = dayKey()) => { const due = shuffle(dueMine(st, day)); return (due.length ? due : shuffle(mineOf(st).map(([w]) => w))).slice(0, 12).map((w) => `l:${w}:${st.looked[w].b > 0 ? 'type' : 'pick'}`); };
 // Neue, nie gesehene Aufgaben zu den grössten Schwächen, dazu ein paar alte Fehler und eigene Wörter, gut gemischt

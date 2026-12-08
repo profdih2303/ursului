@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Btn, Icon, Speaker } from './ui.jsx';
 import * as D from './dict.js';
 import { TOPICS } from './content/net.js';
-import { clean, dayKey } from './engine.js';
+import { clean, dayKey, noWord } from './engine.js';
+import { calling } from './audio.js';
 import { getKey, update, useStore } from './store.js';
 import { errorText, explain } from './ai.js';
-import { fitting, inContext, sentences, translate } from './translate.js';
+import { around, fitting, inContext, sentences, translate, where } from './translate.js';
 
 /* ---------- Ein Wortfenster für die ganze App ---------- */
 let current = null; const subs = new Set();
@@ -24,7 +25,7 @@ export function WordText({ text, gloss, de, net = 'ask' }) {
 }
 
 const Chips = ({ list, go }) => <div className="chips">{list.map(([w, de]) => <button type="button" key={w} onClick={() => go(w)}><b lang="ro">{w}</b>{de && <small>{de}</small>}</button>)}</div>;
-const Say = ({ text }) => <Speaker text={text} mini />;
+const Say = ({ text }) => (calling() ? null : <Speaker text={text} mini />); // im Telefonat würde es der Figur ins Wort fallen
 
 function Details({ e, form, go }) {
   const t = e.t || {}; const info = D.formInfo(e, form); const [tense, setTense] = useState(0); const list = e.p === 'v' ? D.tenses(e) : [];
@@ -38,7 +39,7 @@ function Details({ e, form, go }) {
     {e.q === 0 && <p className="muted small">Über Englisch übersetzt, kann ungenau sein. Englisch: {e.en?.slice(0, 2).join('; ')}</p>}
     {!e.de?.length && <p className="means">Englisch: {e.en?.join('; ')}</p>}
     {net?.note && <p className="tip"><Icon n="bulb" /><span>{net.note}</span></p>}
-    {e.ex?.length > 0 && <><h4>Beispiele</h4><ul className="phrases">{e.ex.map(([ro, de]) => <li key={ro}><b lang="ro">{ro}</b><span className="second">{de}</span></li>)}</ul></>}
+    {e.ex?.length > 0 && <><h4>Beispiele</h4><ul className="phrases">{e.ex.map(([ro, de]) => <li key={ro} className="say"><span><b lang="ro">{ro}</b><span className="second">{de}</span></span><Say text={ro} /></li>)}</ul></>}
     {list.length > 0 && <>
       <h4>Zeiten und Personen</h4>
       <div className="scroll">{list.map((x, i) => <button type="button" key={x[0]} aria-pressed={i === tense} onClick={() => setTense(i)}>{x[0]}</button>)}</div>
@@ -64,11 +65,16 @@ export function WordSheet({ onNet }) {
   const online = async () => {
     const my = live.current; setCtx({ wait: true }); let out;
     try {
-      const x = w.from ? spot(w) : null; out = x && w.net !== 'miss' && x.s.includes(' ') ? await inContext(x.s, x.at, x.word) : {};
       const r = await D.lookup(w.word).catch(() => null); const name = isName(w, r);
+      if (name && r.name) { if (my === live.current) setCtx(null); return; } // Namen braucht man nicht zu übersetzen
+      const x = w.from ? spot(w) : null; out = x && w.net !== 'miss' && x.s.includes(' ') ? await inContext(x.s, x.at, x.word) : {};
       if (!out.word && !r?.parts && (name || !r?.entries.some((y) => y.de?.length))) {
         const t = await translate(x && name ? x.word : r?.entries[0]?.w || w.word);
-        out = { ...out, word: !name ? t : out.de && fitting([t], out.de) ? t : 'Eigenname' };
+        out = { ...out, word: !name ? t : out.de && fitting([t], out.de) && D.normal(t) !== w.word ? t : 'Eigenname' };
+      }
+      if (out.de) { // kurz: nur die Wörter rundherum, aus dem ganzen Satz geschnitten, damit der Sinn stimmt
+        const sense = fitting(r?.entries.flatMap((y) => y.de || []) || [], out.de) || out.word; const at = sense ? where(sense, out.de) : -1;
+        out.near = at >= 0 ? around(out.de, at, 4) : around(x.s, x.at) === x.s ? out.de : await translate(around(x.s, x.at)).catch(() => out.de);
       }
     } catch { out = { err: true }; }
     if (my === live.current) setCtx(out);
@@ -77,21 +83,21 @@ export function WordSheet({ onNet }) {
     if (!w) { setBig(false); return undefined; }
     let on = true; live.current++; setRes(null); setCtx(null); setAi(''); setBusy(false); if (w.net === 'auto') online(); box.current?.scrollTo(0, 0);
     D.lookup(w.word).then((r) => {
-      if (!on) return; setRes(r); const e = r.entries[0]; if (!r.entries.some((x) => x.de?.length) && !r.parts && !w.gloss && (w.net || 'miss') === 'miss') online(); if (!e) return;
+      if (!on) return; setRes(r); const e = r.entries[0]; if (!r.entries.some((x) => x.de?.length) && !r.parts && !r.name && !w.gloss && (w.net || 'miss') === 'miss') online(); if (!e || isName(w, r) || noWord(e.w)) return;
       update((s) => { const l = s.looked[e.w] || { n: 0, b: 0, due: dayKey(), de: D.short(e) }; s.looked[e.w] = { ...l, n: l.n + 1 }; const k = Object.keys(s.looked); if (k.length > 600) delete s.looked[k.find((x) => !s.looked[x].keep) || k[0]]; });
     }).catch(() => on && setRes({ word: w.word, entries: [], off: true }));
     return () => { on = false; };
   }, [w?.n]); // eslint-disable-line
   if (!w) return null;
   // Bedeutung passend zum Satz zuerst
-  const known = w.de || ctx?.de; const here = !(res && isName(w, res)) && fitting(res?.entries.flatMap((x) => x.de || []) || [], known);
-  const name = res && isName(w, res);
+  const name = res && isName(w, res); const spotted = w.from?.includes(' ') ? spot(w) : null;
+  const known = w.de || ctx?.de; const here = !name && fitting(res?.entries.flatMap((x) => x.de || []) || [], known);
   const entries = name ? [] : here ? [...res.entries].sort((a, b) => !!b.de?.includes(here) - !!a.de?.includes(here)) : res?.entries || [];
   const e = entries[0]; const kept = e && st.looked[e.w]?.keep;
   const close = closeWord;
   const ask = async () => { const my = live.current; setBusy(true); let out; try { out = await explain(w.word, spot(w).s); } catch (x) { out = errorText(x); } if (my === live.current) { setAi(out); setBusy(false); } };
   const plainText = res?.parts ? res.parts.map(([a, b]) => `${a}: ${b}`).join(' · ') : e ? D.short(e) : '';
-  const top = w.gloss || here || ctx?.word; const rest = top && plainText && plainText !== top && !plainText.startsWith('englisch') ? plainText.split(', ').filter((x) => x !== top).join(', ') : '';
+  const top = (name && res.name?.text) || w.gloss || here || ctx?.word; const rest = top && plainText && plainText !== top && !plainText.startsWith('englisch') ? plainText.split(', ').filter((x) => x !== top).join(', ') : '';
   const text = top || plainText || (ctx?.wait ? 'Übersetzt' : res ? (res.off ? 'Wörterbuch noch nicht geladen, dafür braucht es einmal Internet' : ctx?.err ? 'Steht nicht im Wörterbuch, und online klappt es gerade nicht' : name ? 'Eigenname' : 'Steht nicht im Wörterbuch, vielleicht ein Name') : '');
   return <>
     {big && <div className="sheet-bg word-bg" onClick={close} />}
@@ -104,10 +110,10 @@ export function WordSheet({ onNet }) {
         <Say text={w.word} />
         <button type="button" className="icon-btn" aria-label="Schliessen" onClick={close}><Icon n="x" /></button>
       </div>
-      {w.from && (ctx?.de ? <div className="ctx"><p>{ctx.de}</p><small className="muted">Maschinell übersetzt von Wikimedia</small></div>
-        : ctx?.wait ? <div className="ctx"><p className="muted" role="status">Satz wird übersetzt</p></div>
-          : ctx?.err ? <div className="ctx"><p className="muted">Satz übersetzen geht gerade nicht, vielleicht fehlt Internet</p></div>
-            : w.net === 'ask' && !w.de && w.from.includes(' ') ? <button type="button" className="ctx hint" onClick={online}><Icon n="book" />Satz online übersetzen</button> : null)}
+      {w.from && (ctx?.de ? <div className="ctx say"><span><p>{big || ctx.near === ctx.de ? ctx.de : `… ${ctx.near} …`}</p>{spotted && <small className="second" lang="ro">{big ? spotted.s : around(spotted.s, spotted.at)}</small>}<small className="muted">Maschinell übersetzt von Wikimedia</small></span>{spotted && <Say text={big ? spotted.s : around(spotted.s, spotted.at)} />}</div>
+        : ctx?.wait ? <div className="ctx"><p className="muted" role="status">Wird übersetzt</p></div>
+          : ctx?.err ? <div className="ctx"><p className="muted">Übersetzen geht gerade nicht, vielleicht fehlt Internet</p></div>
+            : w.net === 'ask' && !w.de && !(name && res.name) && w.from.includes(' ') ? <button type="button" className="ctx hint" onClick={online}><Icon n="book" />Im Satz übersetzen</button> : null)}
       {big && <div className="word-body">
         {e && <div className="row two"><Btn kind="soft" onClick={() => update((s) => { const l = s.looked[e.w]; if (l) { l.keep = !l.keep; l.due = dayKey(); } })}>{kept ? 'Gemerkt' : 'Wort merken'}</Btn>{onNet && <Btn kind="soft" onClick={() => { closeWord(); onNet(e.w); }}>Im Wortnetz zeigen</Btn>}</div>}
         {entries.slice(0, 3).map((x) => <Details key={x.w + x.p} e={x} form={res.word} go={(n) => openWord(n)} />)}
@@ -116,8 +122,14 @@ export function WordSheet({ onNet }) {
     </div>
   </>;
 }
-// Mitten im Satz gross geschrieben und im Wörterbuch höchstens unter den seltenen: ein Name
-const isName = (w, r) => { if (!w.from) return false; const { s, at, word } = spot(w); return at > 0 && /^\p{Lu}/u.test(word) && !/^[„"«(–-]*$/.test(s.slice(0, at)) && !r?.entries.some((e) => !e.rare); };
+// Gross geschriebene bekannte Vornamen und Orte sind immer Namen, Nachnamen und Dörfer nur, wenn das Wörterbuch nichts hat.
+// Sonst: mitten im Satz gross geschrieben und im Wörterbuch höchstens unter den seltenen
+const isName = (w, r) => {
+  if (r?.name && !r.entries.some((e) => !e.rare) && !w.from) return true;
+  if (!w.from) return false; const { s, at, word } = spot(w); const big = /^\p{Lu}/u.test(word);
+  if (r?.name && (big ? r.name.strong || !r.entries.length : !r.entries.length)) return true;
+  return at > 0 && /^\p{Lu}/u.test(word) && !/^[„"«(–-]*$/.test(s.slice(0, at)) && !r?.entries.some((e) => !e.rare);
+};
 // Der Satz um das angetippte Wort und die Stelle darin
 function spot(w) {
   const parts = w.from.split(WORD); const at = parts.slice(0, w.i).join('').length; let from = 0;
@@ -153,7 +165,7 @@ export function Lexicon({ word, setWord, start }) {
   const online = async () => { const t = q.trim(); setNet({ wait: true }); try { const [de, ro] = await Promise.all([translate(t), translate(t, 'de', 'ro')]); setNet({ t, de, ro }); } catch { setNet({ err: true }); } };
   const go = (w) => { const b = w.replace(/^a (se )?/, ''); if (word && word !== b) setTrail([...trail, word].slice(-12)); setWord(b); setQ(''); window.scrollTo(0, 0); };
   const back = () => { setWord(trail.at(-1) || null); setTrail(trail.slice(0, -1)); };
-  const mine = Object.entries(st.looked).filter(([, l]) => l.keep || l.n > 1).sort((a, b) => (b[1].keep ? 99 : b[1].n) - (a[1].keep ? 99 : a[1].n));
+  const mine = Object.entries(st.looked).filter(([x, l]) => !noWord(x) && (l.keep || l.n > 1)).sort((a, b) => (b[1].keep ? 99 : b[1].n) - (a[1].keep ? 99 : a[1].n));
   return (
     <div className="screen pad">
       <h1>Lexikon</h1>

@@ -263,6 +263,6 @@ body{touch-action:pan-y;overscroll-behavior:none}
 .scroll{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 .helps{display:flex;flex-wrap:wrap;column-gap:24px}.helps .tip{flex-basis:100%}.hint[aria-pressed=true]{color:var(--lamp)}
 .look [lang=ro] .w,.look .chip,.look .opt[lang=ro]{text-decoration:underline dotted var(--lamp);text-underline-offset:6px}
-.ctx{display:block;margin:0 16px;padding:12px 0;border-top:1px solid var(--line)}.ctx.hint{display:flex;width:calc(100% - 32px)}.ctx small{display:block;margin-top:4px}
+.ctx{display:block;margin:0 16px;padding:12px 0;border-top:1px solid var(--line)}.ctx.say,.phrases li.say{display:flex;align-items:center;justify-content:space-between;gap:12px}.say>span{min-width:0}.say .play{flex:none}.ctx.hint{display:flex;width:calc(100% - 32px)}.ctx small{display:block;margin-top:4px}
 .word-main p.here{color:var(--text)}.pair{margin:16px 0}.pair .text{margin:0}
 .word:not(.big) .ctx p{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}

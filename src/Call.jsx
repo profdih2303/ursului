@@ -82,6 +82,8 @@ function Room({ sc, st, onClose }) {
     }
     return on.current;
   };
+  // App im Hintergrund: nicht weiter zuhören, danach geht es mit «Reden» weiter
+  useEffect(() => { const f = () => document.hidden && rec.current?.drop?.(); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); }, []);
   const turn = () => { setPhase('idle'); if (!type.current) hear(); };
   useEffect(() => {
     on.current = true; callMode(true); sfx('ring'); if (!sc.ai) { prepare(`call-${sc.id}`); prepare('talk'); }
